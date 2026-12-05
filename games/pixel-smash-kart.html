@@ -46,7 +46,7 @@ body{display:flex;align-items:center;justify-content:center}
 //# sourceMappingURL=peerjs.min.js.map
 
 </script>
-</head><body>
+</head><body><script>/* Home Menu: only when the Pixel Launcher started this game */(l=>{if(l.hash==='#pixellauncher')document.write('<script src="launcher/home.js" data-app="kart"><\/script>')})(location)</script>
 <canvas id="c" tabindex="0"></canvas>
 <div id="pop"><div class="card"><div class="hd" id="popT"></div><div class="bd" id="popB"></div></div></div>
 <div id="touch">
@@ -84,7 +84,7 @@ const ADS=(()=>{
    can't go online until it is updated. If the site can't be reached, the game goes online anyway: a site that is
    down shouldn't stop anyone playing. CUR and SITE are set by set_version.py. Portal builds skip the check. */
 const VER=(()=>{
-  const CUR='1.51',SITE='https://greenlightstudios.app';
+  const CUR='1.6',SITE='https://greenlightstudios.app';
   let el=null,busy=false,cache=null,cacheT=0,padRaf=0;
   // a copy served from the site itself reads the file next to it; other copies (download, app) ask SITE
   const onSite=()=>/^https?:$/.test(location.protocol)&&/\/games\/[^/]*$/.test(location.pathname);
@@ -807,6 +807,349 @@ SFX.loading=on=>{SFX._load=!!on;if(on)kLoop('load',.38,LOAD_RATE);else if(KLOOP.
 /* SFX_RUNTIME_END */
 /* ============ GAME DATA ============ */
 const STATS=[['spd','Speed'],['acc','Accel'],['wgt','Weight'],['hnd','Handling'],['trc','Traction'],['mt','Mini-Turbo']];
+/* ==== PALKIT BEGIN ==== */
+/* The player's Pals (from Pal Maker and Pixel Party). Built by tools/palkit.py from party/src: do not edit here. */
+const PALKIT=(()=>{
+const clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,sgn=Math.sign,TAU=Math.PI*2;
+const HEXC=new Map();
+function hex(h){let c=HEXC.get(h);if(c)return c;let s=h.replace('#','');if(s.length===3)s=s.split('').map(q=>q+q).join('');c=[parseInt(s.slice(0,2),16),parseInt(s.slice(2,4),16),parseInt(s.slice(4,6),16)];HEXC.set(h,c);return c}
+function mkCanvas(w,h){const c=document.createElement('canvas');c.width=Math.max(1,w|0);c.height=Math.max(1,h|0);return c}
+const OUT='#1c1730';
+const LX=.6,LY=-.8;
+const pack=h=>{const c=hex(h);return(255<<24|c[2]<<16|c[1]<<8|c[0])>>>0};
+class Buf{constructor(w,h){this.w=w;this.h=h;this.d=new Uint32Array(w*h)}
+  px(x,y,c){x=Math.round(x);y=Math.round(y);if(x<0||y<0||x>=this.w||y>=this.h)return;this.d[y*this.w+x]=c}
+  get(x,y){if(x<0||y<0||x>=this.w||y>=this.h)return 0;return this.d[y*this.w+x]}
+  // filled disc / capsule with a stepped 3-tone shader; outline=true stamps 1px larger in OUT
+  disc(cx,cy,r,pal,outline,clip,metric){const R2=(r+(outline?1:0)),e=metric?r*.25:0,x0=Math.floor(cx-R2-1-e),x1=Math.ceil(cx+R2+1+e),y0=Math.floor(cy-R2-1-e),y1=Math.ceil(cy+R2+1+e),o=pack(OUT);
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const dx=x+.5-cx,dy=y+.5-cy,d=metric?metric(dx,dy):Math.hypot(dx,dy);if(d>R2)continue;if(clip&&!clip(x,y))continue;
+      if(outline){this.px(x,y,o);continue}const v=(dx*LX+dy*LY)/(r||1);this.px(x,y,pal.length===1?pal[0]:v>.36?pal[2]:v<-.3?pal[0]:pal[1])}}
+  cap(ax,ay,ar,bx,by,br,pal,outline){const e=outline?1:0,x0=Math.floor(Math.min(ax-ar,bx-br)-2),x1=Math.ceil(Math.max(ax+ar,bx+br)+2),y0=Math.floor(Math.min(ay-ar,by-br)-2),y1=Math.ceil(Math.max(ay+ar,by+br)+2);
+    const vx=bx-ax,vy=by-ay,L2=vx*vx+vy*vy||1,o=pack(OUT);
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const px=x+.5,py=y+.5;let t=((px-ax)*vx+(py-ay)*vy)/L2;t=t<0?0:t>1?1:t;const qx=ax+vx*t,qy=ay+vy*t,r=ar+(br-ar)*t,dx=px-qx,dy=py-qy,d=Math.hypot(dx,dy);
+      if(d>r+e)continue;if(outline){this.px(x,y,o);continue}const v=(dx*LX+dy*LY)/(r||1);this.px(x,y,pal.length===1?pal[0]:v>.36?pal[2]:v<-.3?pal[0]:pal[1])}}
+  rect(x,y,w,h,c){for(let j=0;j<h;j++)for(let i=0;i<w;i++)this.px(x+i,y+j,c)}
+  outline(col){const o=pack(col||OUT),w=this.w,h=this.h,d=this.d,add=[];
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(d[y*w+x])continue;if((x>0&&d[y*w+x-1])||(x<w-1&&d[y*w+x+1])||(y>0&&d[(y-1)*w+x])||(y<h-1&&d[(y+1)*w+x]))add.push(y*w+x)}
+    for(const i of add)d[i]=o;return this}
+  canvas(){const c=mkCanvas(this.w,this.h),g=c.getContext('2d'),id=g.createImageData(this.w,this.h);new Uint32Array(id.data.buffer).set(this.d);g.putImageData(id,0,0);return c}}
+const ramp3=a=>a.map(pack);
+const PALS=[
+  {name:'Momo',skin:0,hair:2,hc:4,shirt:0,eyes:0,pants:0},{name:'Rex',skin:2,hair:1,hc:1,shirt:6,eyes:1,pants:0},
+  {name:'Tula',skin:3,hair:3,hc:1,shirt:5,eyes:2,pants:1},{name:'Bo',skin:1,hair:0,hc:3,shirt:2,eyes:0,pants:0},
+  {name:'Kiki',skin:0,hair:4,hc:2,shirt:7,eyes:2,pants:0},{name:'Juno',skin:4,hair:5,hc:1,shirt:3,eyes:0,pants:1},
+  {name:'Pip',skin:1,hair:7,hc:5,shirt:4,eyes:1,pants:0},{name:'Zed',skin:2,hair:6,hc:6,shirt:9,eyes:0,pants:0},
+  {name:'Lulu',skin:0,hair:3,hc:3,shirt:1,eyes:2,pants:1},{name:'Otto',skin:3,hair:0,hc:0,shirt:8,eyes:1,pants:1},
+  {name:'Nia',skin:4,hair:2,hc:7,shirt:6,eyes:2,pants:0},{name:'Gus',skin:1,hair:5,hc:0,shirt:4,eyes:0,pants:1,face:2},
+  {name:'Ziggy',skin:9,hair:9,hc:10,shirt:9,eyes:0,pants:5,face:3},{name:'Mae',skin:5,hair:11,hc:9,shirt:0,eyes:3,pants:7,hat:3,face:1},
+  {name:'Kofi',skin:8,hair:10,hc:8,shirt:10,eyes:4,pants:2,hat:1},{name:'Rosa',skin:6,hair:13,hc:12,shirt:12,eyes:3,pants:4,hat:4},
+  {name:'Taro',skin:7,hair:12,hc:8,shirt:11,eyes:1,pants:3,face:5},{name:'Blip',skin:10,hair:8,hc:0,shirt:7,eyes:4,pants:0,hat:7},
+  {name:'Fern',skin:3,hair:14,hc:11,shirt:5,eyes:2,pants:6,face:1},{name:'Duke',skin:2,hair:0,hc:13,shirt:3,eyes:0,pants:5,hat:6},
+];
+const SKIN=[['#b0674e','#e9a982','#ffd3ac'],['#a65a3e','#d78f63','#f3b885'],['#7c4530','#b06e48','#d4925f'],['#5a3022','#87512f','#ad7146'],['#3e2219','#64392a','#8a553a'],
+  ['#c48676','#f4cdb8','#fff0e4'],['#a8784a','#e0b27e','#f6d6a6'],['#8a5e34','#c08a52','#e0b076'],['#6a3a1e','#9a5a30','#c27e4a'],['#24130d','#3e2318','#5c3a2a'],
+  ['#3a8a5a','#6ccf8a','#a8f0b8'],['#3a6ab0','#6aa4e8','#a8d4ff'],['#7a5aa8','#b08ae0','#dcc4ff']];
+const SKIN_ORD=[5,0,6,1,7,2,8,3,4,9,10,11,12];
+const HAIRC=[['#4a2a1e','#7a4628','#a66a3a'],['#1f1a2e','#35304a','#565172'],['#b07a28','#e8b84a','#fde08a'],['#8a2e1e','#c95228','#f08a3e'],['#b03a78','#ec6aa8','#ffa6cf'],['#1f4f9a','#3f86d8','#7cc0f4'],['#8c8aa0','#c8c6d8','#f4f2fa'],['#2a6a3a','#46a656','#86d87e'],
+  ['#0e0c14','#1e1a26','#34303e'],['#c8b07a','#f0e2b0','#fffbe6'],['#5a2a9a','#8a52e0','#c29aff'],['#1a7a7a','#2cbcb4','#86f0e2'],['#5a1e16','#8a3424','#b45a3a'],['#b06a3a','#e8a066','#ffd0a0']];
+const HAIRC_ORD=[8,1,0,12,3,13,2,9,6,4,10,5,11,7];
+const SHIRTC=[['#c2386a','#ff5f97','#ffa3c4'],['#a8282e','#e8484a','#ff8a7a'],['#c25a1a','#f58a2a','#ffbe6a'],['#c29a12','#f2cc2a','#fff07a'],['#2a8a3a','#46c25a','#94ee86'],['#1a8a8a','#2cc2bc','#86f0e2'],['#2050a8','#3a86e8','#86c2ff'],['#5a2aa8','#8a52e0','#c29aff'],['#a8a8c2','#e6e6f2','#ffffff'],['#26223a','#403a5a','#625a80'],
+  ['#6a9a12','#a6d42a','#e0f88a'],['#141e4a','#24346e','#3e5096'],['#6a4222','#9a6436','#c48c56']];
+const SHIRTC_ORD=[0,1,2,3,10,4,5,6,11,7,12,8,9];
+const PANTC=[['#2a2a4a','#3e3e66','#5a5a8a'],['#4a3020','#6e4a2e','#946a44'],['#2a4a7a','#3e6aa6','#6a96d0'],['#4a4a56','#6e6e7e','#9a9aaa'],['#8a7444','#b89c62','#dcc48a'],['#16141e','#26222e','#3e3848'],['#8a1e26','#c23440','#ee6a70'],['#b8b4c8','#e8e6f2','#ffffff']];
+// single-colour picks: [0] is the original colour
+const EYEC=['#2a1f3e','#6a3a1c','#2a62b8','#2a8a4a','#6a6e86','#a8741e','#7a3ab8','#c23440','#1a8a94'];
+const LIPC=['#8a2e3e','#c8384e','#e05a8a','#b0583e','#6a2a5a','#3e2430','#f07a5a'];
+const GLASSC=['#2a1f3e','#8a2e3e','#2050a8','#b07a12','#1a7a5a','#8a8a9e','#c2386a'];
+const HAIR_NAMES=['Crop','Spiky','Bob','Long','Pony','Puff','Buzz','Bun','Bald','Mohawk','Curly','Twintail','Swoop','Braids','Buns','Bowl','Quiff','Wavy','Locs','Side tail','Straight','Puffs','Shaggy','Thinning'];
+const HEAD_NAMES=['Round','Oval','Wide','Square','Pear','Heart','Long','Cheeky'];
+const EYE_NAMES=['Dot','Sleepy','Big','Lashes','Round','Sparkle','Cat','Arc','Half','Wide','Tiny','Stern'];
+const BROW_NAMES=['None','Flat','Arch','Thick','Bold','Worried','Thin','Bushy'];
+const NOSE_NAMES=['None','Dot','Button','Line','Round','Pointy','Wide','Hook'];
+const MOUTH_NAMES=['Smile','Flat','Grin','Smirk','Beam','Cat','Lips','Frown','Oh','Tongue','Fang'];
+const BEARD_NAMES=['None','Stubble','Goatee','Full','Strap','Long','Handlebar','Patch'];
+const HAT_NAMES=['None','Cap','Beanie','Bow','Flower','Headband','Crown','Party hat','Cat ears','Phones','Top hat','Straw hat','Halo','Bunny ears','Horns','Wizard'];
+const FACE_NAMES=['None','Freckles','Glasses','Shades','Bandage','Mustache','Round specs','Blush','Mole','Star','Scar','Eye patch','Whiskers'];
+const TOP_NAMES=['Plain','Stripes','Hoodie','Overalls','Dress','Suit','Star','Heart','Two-tone','Jersey','Vest'];
+// signed adjustments are stored zigzag (0,+1,-1,+2,-2..) so 0 stays "no change" and every saved number is 0..63
+const unzz=v=>(v|0)&1?((v|0)+1)>>1:-((v|0)>>1),zz=n=>n>0?n*2-1:-n*2;
+// PAL_N: field -> number of choices. PAL_ADJ: signed field -> [min,max]
+const PAL_N={skin:SKIN.length,hair:HAIR_NAMES.length,hc:HAIRC.length,shirt:SHIRTC.length,eyes:EYE_NAMES.length,pants:PANTC.length,hat:HAT_NAMES.length,face:FACE_NAMES.length,
+  head:HEAD_NAMES.length,flip:2,ec:EYEC.length,brow:BROW_NAMES.length,nose:NOSE_NAMES.length,mouth:MOUTH_NAMES.length,mc:LIPC.length,beard:BEARD_NAMES.length,face2:FACE_NAMES.length,gc:GLASSC.length,
+  top:TOP_NAMES.length,tc:SHIRTC.length+1,hatc:SHIRTC.length+1};
+const PAL_ADJ={ht:[-3,3],wt:[-2,3],ey:[-4,4],es:[-3,3],ez:[-2,3],er:[-3,3],bh:[-3,3],bs:[-3,3],br:[-3,3],ny:[-3,3],nz:[-1,3],my:[-3,3],mz:[-2,3]};
+const PAL_BASE=['skin','hair','hc','shirt','eyes','pants','hat','face'],PAL_FIELDS=Object.keys(PAL_N).concat(Object.keys(PAL_ADJ));
+const PAL_KEY=p=>{let s='';for(const k of PAL_FIELDS)s+=(p[k]|0)+',';return s};
+// a Pal from outside (network, plaza): only known fields, numbers in range
+function cleanPal(p,name){p=p&&typeof p==='object'?p:{};const n=v=>Math.max(0,Math.min(63,v|0));
+  const o={name:String(name||p.name||'Pal').replace(/[^\x20-\x7e]/g,'').slice(0,9)||'Pal'};
+  for(const k in PAL_N){const v=n(p[k])%PAL_N[k];if(v||PAL_BASE.includes(k))o[k]=v}
+  for(const k in PAL_ADJ){const [a,b]=PAL_ADJ[k],v=zz(clamp(unzz(n(p[k])),a,b));if(v)o[k]=v}
+  return o}
+const rint=n=>Math.floor(Math.random()*n);
+function randomLook(p){const some=(c,n)=>Math.random()<c?rint(n):0,adj=(c,k)=>{const [a,b]=PAL_ADJ[k];return Math.random()<c?zz(a+rint(b-a+1)):0};
+  p.skin=Math.random()<.88?SKIN_ORD[rint(10)]:SKIN_ORD[10+rint(3)];p.hair=rint(HAIR_NAMES.length);
+  p.hc=Math.random()<.7?[8,1,0,12,3,13,2,9,6][rint(9)]:rint(HAIRC.length);p.eyes=rint(EYE_NAMES.length);
+  p.face=some(.35,FACE_NAMES.length);p.hat=some(.35,HAT_NAMES.length);p.shirt=rint(SHIRTC.length);p.pants=rint(PANTC.length);
+  p.head=some(.6,HEAD_NAMES.length);p.flip=rint(2);p.ec=some(.5,EYEC.length);p.brow=some(.75,BROW_NAMES.length);p.nose=some(.75,NOSE_NAMES.length);p.mouth=some(.6,MOUTH_NAMES.length);
+  p.mc=some(.2,LIPC.length);p.beard=some(.14,BEARD_NAMES.length);p.face2=0;p.gc=some(.4,GLASSC.length);p.top=some(.7,TOP_NAMES.length);p.tc=some(.6,SHIRTC.length+1);p.hatc=some(.6,SHIRTC.length+1);
+  for(const k in PAL_ADJ)p[k]=0;p.ht=adj(.6,'ht');p.wt=adj(.5,'wt');p.ey=zz(rint(3)-1);p.es=zz(rint(3)-1);p.ez=some(.3,2);return p}
+// a near look-alike: the same Pal with a few details changed
+function mutatePal(src,n){const p=Object.assign({},src),q=randomLook({}),pool=['head','hair','hc','eyes','ec','brow','nose','mouth','beard','face','hat','top','shirt','pants','ht','wt','ey','es','ez','hatc','tc'];
+  for(let i=0;i<n;i++){const k=pool[rint(pool.length)];p[k]=q[k]}
+  if(Math.random()<.35){const i=SKIN_ORD.indexOf(p.skin|0);p.skin=SKIN_ORD[clamp(i+(rint(2)?1:-1),0,SKIN_ORD.length-1)]}return p}
+
+const PALCACHE=new Map();
+/* pose: frame names. f: facing 1 right / -1 left. k: scale (1 = board size 22x28) */
+const POSES={
+  idle:[{},{by:.5}],
+  // side: the whole body turns the way the Pal is going. A planted foot slides back under the body, then lifts and swings forward
+  walk:[{side:1,by:.2,la:-.8,ra:.8,ll:[-2.7,1],rl:[2.7,0]},{side:1,by:-.7,la:-.2,ra:.2,ll:[1,2.3],rl:[0,0]},{side:1,by:.2,la:.8,ra:-.8,ll:[2.7,0],rl:[-2.7,1]},{side:1,by:-.7,la:.2,ra:-.2,ll:[0,0],rl:[1,2.3]}],
+  jump:[{by:-1,la:2.2,ra:-2.2,ll:[-.6,2.4],rl:[.8,2],mouth:'o'}],
+  cheer:[{la:2.3,ra:-2.3,al:1.45,mouth:'open',eyes:'happy',by:-.5},{la:2.5,ra:-2.5,al:1.55,mouth:'open',eyes:'happy',by:-1.2,ll:[0,1],rl:[0,1]}],
+  sad:[{by:1,la:.15,ra:-.15,mouth:'frown',eyes:'sad',hd:1.2},{by:1.3,la:.1,ra:-.1,mouth:'frown',eyes:'sad',hd:1.5}],
+  dizzy:[{eyes:'x',mouth:'o',la:1,ra:-1.3,hx:-.6},{eyes:'x',mouth:'o',la:1.3,ra:-1,hx:.6}],
+  push:[{la:-1.5,ra:-1.6,ll:[-1.6,0],rl:[1.6,.8],by:.4},{la:-1.6,ra:-1.5,ll:[1.6,.8],rl:[-1.6,0],by:.4}],
+  pull:[{la:1.4,ra:1.3,ll:[1.8,0],rl:[2.6,0],by:.6,hx:-1},{la:1.3,ra:1.4,ll:[2.6,0],rl:[1.8,0],by:.8,hx:-1.2}],
+  wave:[{la:.1,ra:-2.6,eyes:'happy',mouth:'smile'},{la:.1,ra:-2.1,eyes:'happy',mouth:'smile'}],
+  hello:[{la:.1,ra:-2.6},{la:.1,ra:-2.1}],// wave with the Pal's own eyes
+  think:[{la:.2,ra:2.5,mouth:'flat',eyes:'look'}],
+  blink:[{eyes:'closed'}],
+  // dance moves, one for each arrow (danceS faces left; flip it for right)
+  danceU:[{by:-2,la:2.5,ra:-2.5,al:1.7,ll:[-.4,2.2],rl:[.4,2.2],mouth:'open',eyes:'happy'},{by:-.6,la:2.25,ra:-2.25,al:1.5,mouth:'open',eyes:'happy'}],
+  danceD:[{by:3,la:.75,ra:-.75,ll:[-1.9,0],rl:[1.9,0],mouth:'o',eyes:'happy'},{by:2.2,la:.95,ra:-.95,ll:[-1.7,0],rl:[1.7,0],mouth:'smile',eyes:'happy'}],
+  danceS:[{by:.4,la:1.9,ra:1.75,hx:-1.7,ll:[-.7,0],rl:[2.2,2],mouth:'open',eyes:'happy'},{by:.2,la:1.7,ra:1.5,hx:-1.2,ll:[-.5,0],rl:[1.4,.6],mouth:'smile',eyes:'happy'}],
+  // for minigames
+  hold:[{la:2.5,ra:-2.5,al:1.6},{la:2.5,ra:-2.5,al:1.6,by:.4}],
+  duck:[{by:3.4,la:.5,ra:-.5,ll:[-1.2,0],rl:[1.2,0],eyes:'closed'}],
+  swing:[{la:.4,ra:-2.4,al:1.4,by:-.5},{la:.7,ra:-1.15,al:1.4,by:.7,hx:.6,mouth:'open'}],
+  sit:[{by:2.6,la:-.9,ra:-1.1,ll:[1.6,1.2],rl:[2.2,1]}],
+  steer:[{la:-1.1,ra:-1.2},{la:-1.2,ra:-1.1,by:.3}],
+  // heads for Pixel Smash: only the head, turned a little toward where the fighter is facing
+  hOpen:[{only:1,turn:1.5}],hBlink:[{only:1,turn:1.5,eyes:'closed'}],hLook:[{only:1,turn:2.1,eyes:'look'}],hBack:[{only:1,turn:-.9}],hHuff:[{only:1,turn:1.5,mouth:'open'}],hFront:[{only:1}],
+};
+// head outline: a distance that equals the radius (6.3) on the edge of the shape
+const HEADD=[(x,y)=>Math.hypot(x,y),(x,y)=>Math.hypot(x*1.1,y*.94),(x,y)=>Math.hypot(x*.92,y*1.06),(x,y)=>Math.pow(Math.abs(x)**3+Math.abs(y)**3,1/3)*1.05,
+  (x,y)=>Math.hypot(x/(1+.03*y),y),(x,y)=>Math.hypot(x/(1-.036*Math.max(-3,y)),y*.97),(x,y)=>Math.hypot(x*1.06,y>0?y*.88:y),(x,y)=>Math.hypot(y>0?x*.93:x*1.03,y>0?y*1.03:y)];
+const COVER=[1,2,6,7,10,11,15];// hats that hide tall hair
+function palSprite(p,pose,frame,f,k){k=k||1;f=f||1;const key=PAL_KEY(p)+'|'+pose+'|'+(frame|0)+'|'+f+'|'+k;let c=PALCACHE.get(key);if(c)return c;
+  const P=Object.assign({by:0,la:.15,ra:-.15,ll:[0,0],rl:[0,0],mouth:'smile',eyes:'open',hd:0,hx:0},(POSES[pose]||POSES.idle)[(frame|0)%((POSES[pose]||POSES.idle).length)]);
+  const tall=unzz(p.ht),wide=unzz(p.wt);
+  const w=Math.ceil((P.al?26:22)*k)+2,h=Math.ceil((35+Math.max(0,tall))*k)+2,B=new Buf(w,h),cx=w/2,gy=h-2;
+  const hat=p.hat|0,top=p.top|0,coverTop=COVER.includes(hat);
+  const down=r=>r.map((c,i)=>r[Math.max(0,i-1)]),shade=(r,u)=>r[u>.45?2:u<-.5?0:1];
+  const S=ramp3(SKIN[p.skin%SKIN.length]),Hc=ramp3(HAIRC[p.hc%HAIRC.length]),Sh=ramp3(SHIRTC[p.shirt%SHIRTC.length]),Pn=ramp3(PANTC[(p.pants|0)%PANTC.length]),
+    Ac=ramp3(p.tc?SHIRTC[(p.tc-1)%SHIRTC.length]:['#c8c6d8','#f4f2fa','#ffffff']),Sl=top===10||top===3?Ac:Sh,Sf=down(Sl),Shoe=ramp3(['#2a2238','#4a3e5e','#6e6288']),Ht=p.hatc?ramp3(SHIRTC[(p.hatc-1)%SHIRTC.length]):Sh;
+  const X=dx=>cx+dx*k*f,Y=dy=>gy+dy*k;
+  const hipY=-8+P.by*.4-tall*.45,shY=-12.5+P.by-tall,hx=P.hx,hy=-19.5+P.by+P.hd-tall,tr1=3.5+wide*.32,tr2=3.9+wide*.42;
+  const far3=r=>r.map(c=>r[0]),walk=P.side;
+  const leg=(side,o,outl)=>{const [dx,lift]=o;
+    if(walk){const q=side<0?far3(Pn):Pn,lx=side*.5,fx=lx+dx;B.cap(X(lx),Y(hipY),1.9*k,X(lx+dx*.75),Y(-1.8-lift),1.6*k,q,outl);B.cap(X(fx-.3),Y(-1.2-lift),1.6*k,X(fx+1),Y(-1.1-lift*.8),1.5*k,side<0?far3(Shoe):Shoe,outl);return}
+    const lx=side*(1.9+wide*.12);B.cap(X(lx),Y(hipY),1.7*k,X(lx+dx*.7),Y(-1.6-lift),1.6*k,Pn,outl);B.disc(X(lx+dx),Y(-1.2-lift),1.9*k,Shoe,outl)};
+  const arm=(side,ang,outl,far)=>{// ang: 0 = hanging down; positive swings the hand toward -x (outward for the far arm, across the body for the near one)
+    const sx=walk?side*.5-.2:side*(3.6+wide*.3),ax=X(sx),ay=Y(shY+.6),L=4.6*(P.al||1),bx=X(sx-Math.sin(ang)*L),by=Y(shY+.6+Math.cos(ang)*L);
+    B.cap(ax,ay,1.4*k,bx,by,1.3*k,far?Sf:Sl,outl);B.disc(bx+(bx-ax)*.25/(P.al||1),by+(by-ay)*.25/(P.al||1),1.35*k,S,outl)};
+  // head shape: hair and face follow it
+  const headD=HEADD[(p.head|0)%HEADD.length],hm=p.head?(dx,dy)=>headD(dx/k*f,dy/k)*k:null,hf=p.flip?-f:f;
+  // hair behind the head (long, ponytail, afro, curls, tails, braids, buns..)
+  const HX=X(hx),HY=Y(hy),HR=6.3*k,XH=dx=>cx+(hx*f+dx*hf)*k;
+  const back=outl=>{const D=(x,y,r)=>B.disc(x,y,r*k,Hc,outl),C=(a,b,r,d,e,q)=>B.cap(a,b,r*k,d,e,q*k,Hc,outl);switch(p.hair){
+    case 3:B.cap(HX,HY,HR*.95,HX,HY+7*k,HR*.8,Hc,outl);break;
+    case 4:C(XH(-5.5),Y(hy-2),2.2,XH(-7.5),Y(hy+4),1.6);break;
+    case 5:B.disc(HX,HY-1.4*k,HR*1.28,Hc,outl);break;
+    case 7:if(!coverTop)B.disc(HX,HY-6.6*k,2.6*k,Hc,outl);break;
+    case 10:for(let a=-200;a<=20;a+=27.5){const r=a*Math.PI/180;D(X(hx+Math.cos(r)*5.7),Y(hy+Math.sin(r)*5.7),2.3)}break;
+    case 11:for(const s of [-1,1])C(X(hx+s*5.6),Y(hy-2.4),2.1,X(hx+s*7.4),Y(hy+5.6),1.3);break;
+    case 13:for(const s of [-1,1])for(let i=0;i<4;i++)D(X(hx+s*5.3),Y(hy+2.6+i*2.3),1.6-i*.12);break;
+    case 14:if(!coverTop)for(const s of [-1,1])D(X(hx+s*4.7),Y(hy-4.7),2.5);break;
+    case 17:for(const s of [-1,1])for(let i=0;i<5;i++)D(X(hx+s*(4.6+(i&1))),Y(hy-.6+i*2),2.1);break;
+    case 18:for(let i=-4;i<=4;i++)C(X(hx+i*1.45),Y(hy-2),1.1,X(hx+i*1.75),Y(hy+6.4-Math.abs(i)*.35),1);break;
+    case 19:C(XH(5),Y(hy-3.6),1.8,XH(7.4),Y(hy+3.4),1.9);C(XH(7.4),Y(hy+3.4),1.9,XH(6.8),Y(hy+6.4),.7);break;
+    case 20:B.cap(HX,HY,HR*.98,HX,HY+8.6*k,HR*.9,Hc,outl);break;
+    case 21:if(!coverTop)for(const s of [-1,1])D(X(hx+s*5.4),Y(hy-4.6),3.5);break;
+    case 22:for(const s of [-1,1])for(let i=0;i<3;i++)C(X(hx+s*4),Y(hy-2+i*2.2),1.8,X(hx+s*(7.4-i*.5)),Y(hy+.6+i*2.6),.4);break}};
+  // paint on the shirt: fn(u across -1..1, x, y in body units) -> colour or 0
+  const torso=fn=>{const y0=Y(shY+1),L=Y(hipY+.5)-y0||1;for(let y=Math.floor(y0-tr1*k-1);y<=Math.ceil(y0+L+tr2*k+1);y++)for(let x=Math.floor(cx-tr2*k-1);x<=Math.ceil(cx+tr2*k+1);x++){
+    const px=x+.5-cx,t=clamp((y+.5-y0)/L),r=(tr1+(tr2-tr1)*t)*k;if(Math.hypot(px,y+.5-(y0+L*t))>r)continue;const q=fn(px/r*LX*1.4,px/k*f,(y+.5-gy)/k);if(q)B.px(x,y,q)}};
+  // far side first, then body, then near side
+  back(true);arm(-1,P.la,true,true);if(walk){leg(-1,P.ll,true);leg(-1,P.ll,false);leg(1,P.rl,true);leg(1,P.rl,false)}else{leg(-1,P.ll,true);leg(1,P.rl,true)}
+  B.cap(X(0),Y(shY+1),tr1*k,X(0),Y(hipY+.5),tr2*k,Sh,true);
+  back(false);arm(-1,P.la,false,true);if(walk){leg(-1,P.ll,false);leg(1,P.rl,true);leg(1,P.rl,false)}else{leg(-1,P.ll,false);leg(1,P.rl,false)}
+  if(top===4)for(const o of [true,false])B.cap(X(0),Y(hipY-.5),tr2*k,X(0),Y(hipY+1.7),(tr2+.8)*k,Sh,o);
+  B.cap(X(0),Y(shY+1),tr1*k,X(0),Y(hipY+.5),tr2*k,Sh,false);
+  const cy0=shY+2.2;switch(top){
+    case 1:torso((u,x,y)=>Math.floor((y-shY+40)*.6)&1?shade(Ac,u):0);break;
+    case 2:torso((u,x,y)=>y>hipY-2.2&&y<hipY+.8&&Math.abs(x)<2.5?Sh[0]:y>shY&&y<shY+3.4&&Math.abs(Math.abs(x)-1.1)<.4?Ac[1]:0);break;
+    case 3:torso((u,x,y)=>y>hipY-1.6||(y>shY+1.6&&Math.abs(x)<2.3)||Math.abs(Math.abs(x)-1.9)<.55?shade(Pn,u):shade(Ac,u));break;
+    case 5:torso((u,x,y)=>{const v=2.4-(y-(shY-1.6))*.4,a=Math.abs(x);return a<v?(a<.55?(p.tc?Ac[1]:pack('#c23440')):pack('#f4f2fa')):a<v+.7?Sh[0]:0});break;
+    case 6:torso((u,x,y)=>{const a=Math.atan2(x,-(y-cy0)),s=TAU/5,q=Math.abs(a-Math.round(a/s)*s)/(s/2);return Math.hypot(x,y-cy0)<lerp(2.7,1.1,q)?Ac[1]:0});break;
+    case 7:torso((u,x,y)=>{const a=x/1.75,b=-(y-cy0)/1.75,q=a*a+b*b-1;return q*q*q-a*a*b*b*b<0?Ac[1]:0});break;
+    case 8:torso((u,x,y)=>y>cy0?shade(Ac,u):0);break;
+    case 9:torso((u,x,y)=>Math.abs(y-cy0)<1?shade(Ac,u):0);break;
+    case 10:torso((u,x,y)=>Math.abs(x)<1.1?Ac[1]:Math.abs(x)<1.6?Sh[0]:0);break}
+  // the trousers start under the hem of the shirt
+  if(top!==4&&top!==3)torso((u,x,y)=>y>hipY+2.1?shade(Pn,u):0);
+  if(P.only){B.d.fill(0);back(true);back(false)}
+  B.disc(HX,HY,HR,S,true,null,hm);B.disc(HX,HY,HR,S,false,null,hm);
+  // hair in front: mask over the head
+  const hairFront=(dx,dy)=>{const ax=Math.abs(dx),g=dx*f;switch(p.hair){
+    case 0:return dy<-1.6+ax*.12-(ax>4.5?-2.6:0)+((Math.floor(dx*1.2)&1)?.5:0);
+    case 1:return dy<-1.2-(ax>4.8?-2:0);
+    case 2:return dy<-1.4+(g>1.5?-.8:0)||(ax>4.2&&dy<3.2);
+    case 3:return dy<-1.6+(g<-1?.6:0)||(ax>4.4&&dy<5);
+    case 4:return dy<-1.8||(g<-4.6&&dy<1);
+    case 5:return dy<-2.2||(ax>4.8&&dy<1.5);
+    case 6:return dy<-3.8;
+    case 7:return dy<-2+ax*.15;
+    case 8:return false;
+    case 9:return ax<1.7&&dy<-2.2;
+    case 10:return dy<-1.6+Math.sin(dx*1.7)*.7||(ax>4.6&&dy<2.4);
+    case 11:return (dy<-1.8&&!(ax<.6&&dy>-4.2))||(ax>4.8&&dy<1);
+    case 12:return dy<1.2-(dx+6.3)*.42||(ax>5&&dy<-.5);
+    case 13:return (dy<-1.6&&!(ax<.5&&dy>-4.6))||(ax>4.6&&dy<3.5);
+    case 14:return dy<-2.4+ax*.1;
+    case 15:return dy<-.9||(ax>4.3&&dy<1.6);
+    case 16:return dy<-2.8+(ax>4.8?2.6:0);
+    case 17:return dy<-1.9+ax*.2||(ax>4.5&&dy<4);
+    case 18:return dy<-2.2+((Math.floor((dx+20)*.7)&1)?.6:0)||(ax>4.6&&dy<3);
+    case 19:return dy<-2.6+Math.max(0,dx+3)*.18||(dx>4.6&&dy<1);
+    case 20:return dy<-1.1||(ax>4&&dy<4.4);
+    case 21:return dy<-2.8;
+    case 22:return dy<-1.2+((Math.floor((dx+20)*.75)&1)?-1:.5)||(ax>4.5&&dy<2.8);
+    case 23:return ax>4.4&&dy<1.4&&dy>-4.4}return false};
+  const hp=(x,y)=>{const dx=(x+.5-HX)/k*f,dy=(y+.5-HY)/k;return headD(dx,dy)<=6.3&&hairFront(p.flip?-dx:dx,dy)};
+  B.disc(HX,HY,HR+.01,Hc,false,hp,hm);
+  if(!coverTop){
+    if(p.hair===1)for(const o of [true,false])for(const s of [-3.4,0,3.4])B.cap(XH(s),Y(hy-4.8),1.6*k,XH(s*1.25+.8),Y(hy-8.6),.4*k,Hc,o);
+    if(p.hair===7)B.disc(HX,HY-6.6*k,2.6*k,Hc,false);
+    if(p.hair===9)for(const o of [true,false])for(const s of [-1,0,1])B.cap(XH(s*.9),Y(hy-5),1.5*k,XH(s*1.8+.4),Y(hy-9.8+Math.abs(s)*1.4),.5*k,Hc,o);
+    if(p.hair===16)for(const o of [true,false]){B.cap(XH(-2.6),Y(hy-5.2),2*k,XH(2.6),Y(hy-6.6),2.5*k,Hc,o);B.disc(XH(4),Y(hy-6.2),1.7*k,Hc,o)}}
+  drawHat(B,hat,p,{X,Y,HX,HY,HR,hx,hy,k,Ht});
+  // ---- face ----
+  const E=pack(EYEC[(p.ec|0)%EYEC.length]),Dk=pack('#2a1f3e'),Wh=pack('#ffffff'),M=pack(LIPC[(p.mc|0)%LIPC.length]),Bl=pack('#ff8aa0'),Bc=pack(HAIRC[p.hc%HAIRC.length][0]);
+  // ellipse and line in body units; anything smaller than a pixel still draws one
+  const el=(ux,uy,rx,ry,col)=>{const x0=X(ux),y0=Y(uy);let n=0;rx=Math.max(rx*k,.5);ry=Math.max(ry*k,.5);
+    for(let y=Math.floor(y0-ry);y<=Math.ceil(y0+ry);y++)for(let x=Math.floor(x0-rx);x<=Math.ceil(x0+rx);x++){const a=(x+.5-x0)/rx,b=(y+.5-y0)/ry;if(a*a+b*b<=1){B.px(x,y,col);n++}}
+    if(!n)B.px(Math.floor(x0),Math.floor(y0),col)};
+  const ln=(ax,ay,bx,by,th,col)=>{const x0=X(ax),y0=Y(ay),x1=X(bx),y1=Y(by),n=Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)*1.5)),t=Math.max(1,Math.round(th*k)),o=(t-1)/2;
+    for(let i=0;i<=n;i++){const x=Math.round(lerp(x0,x1,i/n)-o-.5),y=Math.round(lerp(y0,y1,i/n)-o-.5);for(let a=0;a<t;a++)for(let b=0;b<t;b++)B.px(x+a,y+b,col)}};
+  const ey=hy+.8-unzz(p.ey)*.42,es=unzz(p.es)*.32,ex=[-2.3-es,2.3+es],eS=1+unzz(p.ez)*.17,eT=unzz(p.er)*.22,turn=P.turn||(walk?1.1:0),fx=hx+turn;
+  if(turn){const k2=turn>0?1:0;ex[k2]*=.8}
+  const q=1+unzz(p.mz)*.18,K=k*q,mdy=-unzz(p.my)*.4,uy=hy+3.6+mdy,ux=fx+.6;
+  // beards sit under the mouth
+  const beard=p.beard|0,onHead=fn=>{for(let y=Math.floor(HY);y<=Math.ceil(HY+HR*1.2);y++)for(let x=Math.floor(HX-HR*1.2);x<=Math.ceil(HX+HR*1.2);x++){const dx=(x+.5-HX)/k*f,dy=(y+.5-HY)/k,d=headD(dx,dy);if(d<=6.3){const c=fn(dx-turn,dy,d,x,y);if(c)B.px(x,y,c)}}};
+  const Hs=dx=>Hc[dx*f>2.5?1:0];
+  if(beard===1)onHead((dx,dy,d,x,y)=>dy>2.4&&!(Math.abs(dx-.6)<2&&dy<4.7+mdy)&&((x+y)&1)?S[0]:0);
+  else if(beard===2)onHead((dx,dy)=>Math.abs(dx-.6)<1.8&&dy>4.6+mdy*.5?Hs(dx):0);
+  else if(beard===3||beard===5){if(beard===5)for(const o of [true,false])B.cap(X(hx+.3),Y(hy+5),3.6*k,X(hx+.3),Y(hy+9.4),1*k,Hc,o);
+    onHead((dx,dy)=>dy>1.2+(5-Math.abs(dx))*.45&&!(Math.abs(dx-.6)<1.9&&dy>2.6+mdy&&dy<4.6+mdy)?Hs(dx):0)}
+  else if(beard===4)onHead((dx,dy,d)=>dy>.6&&d>5.2?Hs(dx):0);
+  else if(beard===7)onHead((dx,dy)=>Math.abs(dx-.6)<.8&&dy>4.5+mdy*.5&&dy<5.8?Hc[0]:0);
+  // a turned face is cut off by the edge of the head
+  if(turn)B.px=function(x,y,c){x=Math.round(x);y=Math.round(y);if(this.get(x,y))Buf.prototype.px.call(this,x,y,c)};
+  const eye=dx=>{const x=X(fx+dx+.7),y=Y(ey),s=Math.max(1,Math.round(k*eS)),side=dx<0?-1:1,tx=xx=>eT?-eT*xx*side*f:0;
+    if(P.eyes==='closed'||P.eyes==='happy'){for(let i=-s;i<=s;i++)B.px(x+i,y-(P.eyes==='happy'&&Math.abs(i)<s?s*.6:0),Dk);return}
+    if(P.eyes==='x'){for(let i=-s;i<=s;i++){B.px(x+i,y+i,Dk);B.px(x+i,y-i,Dk)}return}
+    const st=p.eyes|0,look=P.eyes==='look';
+    if(st>=5&&st!==10){const r=eS,u=fx+dx+.7,v=ey+(P.eyes==='sad'?.5:0),l=look?.6:0,big=k>=2,lid=(a,b,h,e,t)=>ln(u-a*r*side,v-h*r+eT*.6,u+b*r*side,v-e*r-eT,t,Dk);
+      if(st===5){el(u,v,1.25*r,1.6*r,big?Dk:E);if(big){el(u,v+.35*r,.95*r,1.1*r,E);el(u,v,.5*r,.6*r,Dk);el(u+.4*f,v-.6*r,.42*r,.45*r,Wh);el(u-.45*f,v+.6*r,.22*r,.22*r,Wh)}}
+      else if(st===6){el(u,v,.95*r,1.15*r,E);lid(1.2,1.5,.3,1.2,.5);if(big){el(u,v,.35*r,.85*r,Dk);el(u+.3*f,v-.4*r,.25*r,.25*r,Wh)}}
+      else if(st===7){for(let i=-s;i<=s;i++)for(let j=0;j<Math.max(1,Math.round(k*.45));j++)B.px(x+i,y+j-(1-(i/s)*(i/s))*s*.9+tx(i),Dk)}
+      else if(st===8){el(u+l,v+.35*r,.9*r,.75*r,E);lid(1.3,1.3,.4,.4,.5);if(big)el(u+l,v+.35*r,.4*r,.45*r,Dk)}
+      else if(st===9){if(big)el(u,v,1.65*r,1.75*r,Dk);el(u,v,1.35*r,1.45*r,Wh);el(u+l+.2,v+.1,.7*r,.85*r,E);if(big){el(u+l+.2,v+.1,.36*r,.45*r,Dk);el(u+l+.4,v-.35*r,.22*r,.22*r,Wh)}}
+      else{el(u,v+.2,1.5*r,1*r,Wh);el(u+l+.1,v+.2,.65*r,.85*r,E);if(big)el(u+l+.1,v+.2,.32*r,.4*r,Dk);lid(1.6,1.6,.4,.95,.65)}
+      return}
+    const lx=look?k:0,sy=P.eyes==='sad'?k*.6:0,eh=(st===1?1.4:st===2?2.6:st===4?1.8:st===10?1.1:2)*k*eS,ew=(st===2?1.6:st===4?1.8:1)*k*eS;
+    for(let yy=-eh/2;yy<eh/2;yy++)for(let xx=-ew/2;xx<ew/2;xx++)B.px(x+xx+lx,y+yy+sy+tx(xx),E);
+    if(st===3){const o=side*f,e=Math.ceil(ew/2);B.px(x+lx+o*e,y-eh/2+sy,E);B.px(x+lx+o*e,y-eh/2+sy-1,E);if(k>=2)B.px(x+lx+o*(e+1),y-eh/2+sy-1,E)}
+    if(k>=2)B.px(x-ew/2+lx+1,y-eh/2+1,Wh)};
+  ex.forEach(eye);
+  if(P.eyes==='sad'){for(const d of ex)for(let i=0;i<Math.max(2,2*k);i++)B.px(X(fx+d+.7)+(d<0?-i:i)*f*.5-k*.5,Y(ey-2.2)-i*.35,Bc)}
+  else if(p.brow){// inner, middle, outer drop; half length; thickness
+    const [a,m,o,L,th]=[0,[0,0,0,1.5,.55],[.2,-.6,.3,1.6,.55],[0,-.1,.1,1.7,1.05],[.8,0,-.6,1.6,.8],[-.7,-.1,.6,1.5,.55],[.1,-.3,.1,1.4,.3],[.1,-.2,.3,1.9,1.4]][p.brow%BROW_NAMES.length],y=ey-2.6-unzz(p.bh)*.38,bt=unzz(p.br)*.3,bs=unzz(p.bs)*.3;
+    for(const s of [-1,1]){const c0=fx+.7+s*(2.3+es+bs);ln(c0-s*L,y+a+bt,c0,y+m,th,Bc);ln(c0,y+m,c0+s*L,y+o-bt,th,Bc)}}
+  // cheeks
+  for(const s of [-4.2,4.4]){B.px(X(fx+s),Y(hy+2.8),Bl);if(k>=2)B.px(X(fx+s)+1,Y(hy+2.8),Bl)}
+  if(p.nose){const n=p.nose|0,nx=fx+.7,ny=hy+2.1-unzz(p.ny)*.36,r=1+unzz(p.nz)*.2,d=S[0],big=k>=2;
+    if(n===1)el(nx,ny,.5*r,.45*r,d);
+    else if(n===2){el(nx,ny,1*r,.7*r,d);if(big)el(nx,ny-.25*r,.75*r,.45*r,S[1])}
+    else if(n===3)ln(nx,ny-.9*r,nx,ny+.4*r,.4,d);
+    else if(n===4){el(nx,ny,big?1.35*r:.8*r,big?1.2*r:.7*r,d);if(big){el(nx+.1*f,ny-.15,1.05*r,.9*r,S[1]);el(nx+.35*f,ny-.45*r,.4*r,.3*r,S[2])}}
+    else if(n===5){ln(nx,ny-1*r,nx+1.3*r,ny+.4*r,.4,d);ln(nx+1.3*r,ny+.4*r,nx,ny+.5*r,.4,d)}
+    else if(n===6){ln(nx-1.2*r,ny,nx-.5*r,ny+.4*r,.4,d);ln(nx-.5*r,ny+.4*r,nx+.5*r,ny+.4*r,.4,d);ln(nx+.5*r,ny+.4*r,nx+1.2*r,ny,.4,d)}
+    else{ln(nx,ny-1.2*r,nx+.9*r,ny-.2*r,.4,d);ln(nx+.9*r,ny-.2*r,nx+.5*r,ny+.6*r,.4,d);ln(nx+.5*r,ny+.6*r,nx-.2*r,ny+.4*r,.4,d)}}
+  const mo=p.mouth|0,my=Y(uy),mx=X(ux),path=(pts,t)=>{for(let i=2;i<pts.length;i+=2)ln(ux+pts[i-2]*q,uy+pts[i-1]*q,ux+pts[i]*q,uy+pts[i+1]*q,t||.45,M)};
+  if(P.mouth==='smile'&&mo){
+    if(mo===1)path([-1.3,0,1.3,0]);
+    else if(mo===2){el(ux,uy,1.9*q,1.05*q,M);if(k>=2)el(ux,uy-.2*q,1.5*q,.5*q,Wh);else ln(ux-.8*q,uy-.2,ux+.8*q,uy-.2,.4,Wh)}
+    else if(mo===3)path([-1.3,.2,.5,.1,1.6,-.8]);
+    else if(mo===4)path([-2.2,-.7,-1,.35,1,.35,2.2,-.7]);
+    else if(mo===5)path([-1.7,-.4,-.8,.4,0,-.3,.8,.4,1.7,-.4]);
+    else if(mo===6){el(ux,uy,1.5*q,.85*q,p.mc?M:pack('#d8506a'));if(k>=2)ln(ux-1.3*q,uy,ux+1.3*q,uy,.3,pack('#6a1e2e'))}
+    else if(mo===7)path([-1.5,.6,-.6,0,.6,0,1.5,.6]);
+    else if(mo===8)el(ux,uy,.8*q,1*q,M);
+    else{path([-1.5,-.5,-.7,0,.8,0,1.5,-.5]);if(mo===9)el(ux+.4,uy+.8*q,.7*q,.75*q,pack('#ff7a92'));else el(ux+.9*q,uy+.55*q,.35*q,.5*q,Wh)}}
+  else if(P.mouth==='smile'){for(let i=-1.2*K;i<=1.2*K;i+=1)B.px(mx+i,my+(Math.abs(i)>K*.8?-1:0),M)}
+  else if(P.mouth==='open'){for(let yy=0;yy<2*K;yy++)for(let i=-1.2*K;i<=1.2*K;i++)B.px(mx+i,my-K*.4+yy,yy<K*.7?Wh:M)}
+  else if(P.mouth==='o'){for(let yy=0;yy<1.6*K;yy++)for(let i=-.7*K;i<=.7*K;i++)B.px(mx+i,my-K*.3+yy,M)}
+  else if(P.mouth==='frown'){for(let i=-1.2*K;i<=1.2*K;i+=1)B.px(mx+i,my+(Math.abs(i)>K*.8?1:0),M)}
+  else for(let i=-1*K;i<=1*K;i++)B.px(mx+i,my,M);
+  if(beard===6){const y=hy+2.75+mdy*.6;for(const s of [-1,1]){ln(ux,y,ux+s*2,y+.2,.8,Bc);ln(ux+s*2,y+.2,ux+s*3,y-.9,.5,Bc)}}
+  // face extras: two slots, so glasses and freckles can go together
+  const extra=face=>{const fr=pack(GLASSC[(p.gc|0)%GLASSC.length]);
+    if(face===1){for(const s of [-1,1])for(const [a,b] of [[3.4,2.1],[4.5,2.9],[3.1,3.5]])B.px(X(fx+.6+s*a),Y(hy+b),S[0])}
+    else if(face===2||face===3){const dk=pack('#1a1426'),sh=pack('#8a7aa8'),hw=Math.max(2,Math.round(1.8*k)),hh=Math.max(2,Math.round(1.5*k)),cs=ex.map(d=>Math.round(X(fx+d+.7))),cy=Math.round(Y(ey))+(k>=2?1:0);
+      for(const c of cs)for(let j=-hh;j<=hh;j++)for(let i=-hw;i<=hw;i++){const edge=Math.abs(i)===hw||Math.abs(j)===hh;if(edge)B.px(c+i,cy+j,fr);else if(face===3)B.px(c+i,cy+j,(i===-hw+1&&j===-hh+1)?sh:dk)}
+      const a=Math.min(...cs)+hw,b=Math.max(...cs)-hw;for(let x=a;x<=b;x++)B.px(x,cy-hh+1,fr)}
+    else if(face===4){const bw=Math.max(3,Math.round(3*k)),bh=Math.max(2,Math.round(1.6*k)),bx=Math.round(X(fx+4.4)-bw/2),by=Math.round(Y(hy+3.2));
+      for(let j=0;j<bh;j++)for(let i=0;i<bw;i++)B.px(bx+i,by+j,pack((i===0||i===bw-1)?'#e0b27e':'#f6d6a6'))}
+    else if(face===5){const t=Math.max(1,Math.round(.8*k)),y0=Math.round(Y(hy+2.7));
+      for(let i=-Math.round(1.9*k);i<=Math.round(1.9*k);i++)for(let j=0;j<t;j++)B.px(mx+i,y0+j-(Math.abs(i)>1.3*k?1:0),Bc)}
+    else if(face===6){const r=Math.max(2,2.05*k),cs=ex.map(d=>X(fx+d+.7)),cy=Y(ey),t=Math.max(.8,k*.3);
+      for(const c of cs)for(let y=Math.floor(cy-r-1);y<=cy+r+1;y++)for(let x=Math.floor(c-r-1);x<=c+r+1;x++){const d=Math.hypot(x+.5-c,y+.5-cy);if(d<=r+.3&&d>r+.3-t)B.px(x,y,fr)}
+      for(let x=Math.ceil(Math.min(...cs)+r);x<Math.max(...cs)-r;x++)B.px(x,cy-.4*k,fr)}
+    else if(face===7){for(const s of [-1,1])for(let j=0;j<Math.max(1,k*1.1);j++)for(let i=0;i<Math.max(2,2.2*k);i++)if(k<2||((Math.round(i)+j)&1)===0)B.px(X(fx+.4+s*4.1)-1.1*k+i,Y(hy+2.6)+j,Bl)}
+    else if(face===8)el(fx+2.9,hy+4.1,.35,.35,Dk);
+    else if(face===9){const c=pack('#ffd23a'),x=fx-3.4,y=hy+3;for(let i=0;i<5;i++){const a=i*TAU/5-Math.PI/2;ln(x,y,x+Math.cos(a)*1.4,y+Math.sin(a)*1.4,.5,c)}}
+    else if(face===10){ln(fx+3.6,hy-1.6,fx+2.6,hy+3,.4,S[0]);if(k>=2)for(const t of [.25,.5,.75]){const x=fx+lerp(3.6,2.6,t),y=hy+lerp(-1.6,3,t);ln(x-.7,y-.1,x+.7,y+.2,.3,S[0])}}
+    else if(face===11){ln(fx-5.2,hy-2,fx+5.6,hy+.2,.5,Dk);el(fx+ex[1]+.7,ey,1.9,1.9,Dk)}
+    else if(face===12){for(const s of [-1,1])for(const j of [0,1])ln(fx+.5+s*3.2,hy+2.7+j*1.1,fx+.5+s*6,hy+2.2+j*1.7,.3,Dk)}};
+  extra(p.face|0);if(p.face2&&p.face2!==p.face)extra(p.face2);
+  // near arm on top (its outline separates it from the body)
+  if(!P.only){arm(1,P.ra,true,false);arm(1,P.ra,false,false)}
+  B.outline();c=B.canvas();c.ax=w/2;c.ay=gy;c.tall=tall*k;if(PALCACHE.size>1400)PALCACHE.clear();PALCACHE.set(key,c);return c}
+
+// hats sit on top of the hair
+function drawHat(B,hat,p,o){if(!hat)return;const {X,Y,HX,HY,HR,hx,hy,k,Ht}=o,dome=cut=>(x,y)=>(y+.5-HY)/k<cut,two=fn=>{fn(true);fn(false)},own=a=>p.hatc?Ht:ramp3(a);
+  const D=(x,y,r,c,q)=>B.disc(X(hx+x),Y(hy+y),r*k,c,q),C=(a,b,r,d,e,s,c,q)=>B.cap(X(hx+a),Y(hy+b),r*k,X(hx+d),Y(hy+e),s*k,c,q),G=ramp3(['#c29a12','#f2cc2a','#fff07a']),White=['#c8c6d8','#f4f2fa','#ffffff'];
+  switch(hat){
+  case 1:two(q=>{B.disc(HX,HY-.3*k,HR+.6*k,Ht,q,dome(-1.6));C(1,-1.9,.9,8.4,-1.5,.8,[Ht[0]],q)});C(-6.2,-1.9,.6,6.2,-1.9,.6,[Ht[0]],false);B.disc(HX,HY-7*k,.9*k,[Ht[0]],false);break;
+  case 2:{const W2=ramp3(White);two(q=>{B.disc(HX,HY-7.6*k,1.9*k,W2,q);B.disc(HX,HY-.2*k,HR+.9*k,Ht,q,dome(-.6));C(-6.6,-1.2,1.1,6.6,-1.2,1.1,[Ht[0]],q)});for(let i=-6;i<=6;i+=2)B.px(X(hx+i),Y(hy-1.2),Ht[1]);break}
+  case 3:two(q=>{D(1.8,-6.2,1.8,Ht,q);D(5,-4.4,1.8,Ht,q);D(3.4,-5.3,.9,[Ht[0]],q)});break;
+  case 4:{const Pt=own(['#d84a8a','#ff7ab0','#ffc2dc']);two(q=>{for(let i=0;i<5;i++){const a=i*Math.PI*2/5-Math.PI/2;D(-4+Math.cos(a)*1.5,-4.6+Math.sin(a)*1.5,1.15,Pt,q)}D(-4,-4.6,.85,G,q)});break}
+  case 5:two(q=>C(-5,-3.7,.8,5,-3.7,.8,Ht,q));break;
+  case 6:{const Gd=ramp3(['#b07a12','#f2c42a','#fff07a']);two(q=>{C(-3.4,-6,1.1,3.4,-6,1.1,Gd,q);for(const s of [-2.8,0,2.8])C(s,-6.4,1,s*1.15,-9.4,.35,Gd,q)});B.disc(HX,Y(hy-6),.7*k,[pack('#e8384a')],false);break}
+  case 7:two(q=>{C(.6,-6.4,2.9,1.8,-12.4,.5,Ht,q);D(1.9,-12.8,1.3,G,q)});for(let i=0;i<3;i++)B.px(X(hx+.6+i*.4-1+i),Y(hy-6.8-i*2),G[1]);break;
+  case 8:two(q=>{for(const s of [-1,1])C(s*3.9,-4.9,2,s*5.3,-8.8,.4,Ht,q)});for(const s of [-1,1])C(s*4.1,-5.4,.8,s*4.9,-7.4,.3,[pack('#ff9ac0')],false);break;
+  case 9:two(q=>{for(let a=-165;a<=-15;a+=7.5){const r=a*Math.PI/180;D(Math.cos(r)*6.9,Math.sin(r)*7.2,.8,[pack('#403a5a')],q)}for(const s of [-1,1])C(s*6.5,-.8,1.5,s*6.5,1.8,1.5,Ht,q)});break;
+  case 10:{const Tk=own(['#16141e','#34303e','#565172']);two(q=>{C(0,-6,3.7,0,-9.2,3.9,Tk,q);C(-6,-4.3,.8,6,-4.3,.8,Tk,q)});C(-3.2,-5.9,.6,3.2,-5.9,.6,[pack('#c23440')],false);break}
+  case 11:{const St=ramp3(['#b8862e','#ecc868','#fff0a8']);two(q=>{B.disc(HX,HY-2.6*k,HR*.86,St,q,dome(-3));C(-8.2,-3,.9,8.2,-3,.9,St,q)});C(-4.8,-4.3,.6,4.8,-4.3,.6,[Ht[1]],false);break}
+  case 12:{const H2=ramp3(['#e8b414','#ffe14a','#fffbd0']);two(q=>{for(let a=0;a<360;a+=10){const r=a*Math.PI/180;D(Math.cos(r)*4,-9.6+Math.sin(r)*1.3,.65,[H2[Math.sin(r)>0?1:2]],q)}});break}
+  case 13:{const Wt=own(White);two(q=>{for(const s of [-1,1])C(s*2.4,-5.6,1.5,s*3.4,-11.6,1.3,Wt,q)});for(const s of [-1,1])C(s*2.6,-6.6,.6,s*3.3,-11,.5,[pack('#ff9ac0')],false);break}
+  case 14:{const Hn=own(['#8a1e26','#c23440','#ee6a70']);two(q=>{for(const s of [-1,1]){C(s*3.6,-5,1.5,s*5.6,-7,1,Hn,q);C(s*5.6,-7,1,s*5.5,-9.4,.3,Hn,q)}});break}
+  case 15:two(q=>{C(0,-5.6,3.9,-1.8,-13,.5,Ht,q);C(-7.6,-3.4,1,7.6,-3.4,1,Ht,q)});C(-3.8,-4.9,.55,3.8,-4.9,.55,[G[1]],false);D(.6,-8,.7,[G[2]],false);break}}
+// the player's own Pals: whatever Pal Maker, Pixel Party or the account sync last saved. Always read fresh.
+const myPals=()=>{let s=null;try{s=JSON.parse(localStorage.getItem('pixelparty.v1')||'null')}catch(e){}
+  const a=(s&&Array.isArray(s.my)?s.my:[]).filter(p=>p&&typeof p==='object').slice(0,60).map((p,i)=>Object.assign(cleanPal(p,p.name),{id:String(p.id||'p'+i).slice(0,16)}));
+  return a.length?a:[{name:'You',skin:1,hair:0,hc:0,shirt:6,eyes:0,pants:0,hat:0,face:0,id:'p0'}]};
+const guests=PALS.map(p=>Object.assign(cleanPal(p,p.name),{id:'g'+p.name}));
+// a Pal in one short string, for the network and the save: base 36 digits in PAL_FIELDS order, trailing zeros dropped
+const pack1=p=>{let s='';for(const k of PAL_FIELDS){const v=clamp(p[k]|0,0,63);s+=v<36?v.toString(36):String.fromCharCode(65+v-36)}return s.replace(/0+$/,'')+'.'+String(p.name||'Pal')};
+const unpack=s=>{if(typeof s!=='string'||s.length>90)return null;const i=s.indexOf('.');if(i<0)return null;const o={};
+  for(let j=0;j<i&&j<PAL_FIELDS.length;j++){const c=s.charCodeAt(j);o[PAL_FIELDS[j]]=c>=97?c-87:c>=65?c-29:c-48}return cleanPal(o,s.slice(i+1))};
+return{PALS:guests,mine:myPals,clean:cleanPal,sprite:palSprite,key:PAL_KEY,unzz,pack:pack1,unpack,SKIN,HAIRC,SHIRTC,PANTC,EYEC,GLASSC,TOP_NAMES,
+  ht:p=>unzz(p.ht),wt:p=>unzz(p.wt)}})();
+/* ==== PALKIT END ==== */
 const CHARS=[
   {id:'runner',name:'Runner',cls:'Medium',kc:'#2f6fbf',ui:'#58a2e4',blurb:'Balanced. Never misses a corner.',st:{spd:7,acc:5,wgt:6,hnd:5,trc:5,mt:5}},
   {id:'cragg',name:'Cragg',cls:'Heavy',kc:'#55607a',ui:'#9aa0a6',blurb:'Rock-solid top speed. Shoves everyone.',st:{spd:9,acc:2,wgt:10,hnd:3,trc:7,mt:3}},
@@ -844,6 +1187,118 @@ function derive(ch,vh,cc){const s={};for(const [k] of STATS)s[k]=(ch.st[k]+vh.st
   // v1.1: top speed spread halved (was .86+.28*spd). Sims showed speed swamped every other stat: light racers ran ~15% slower per lap
   return{vmax:base*(.968+.10*s.spd),acc:.6+1.7*s.acc,mass:.6+1.4*s.wgt,turn:1.5+1.3*s.hnd,grip:8+14*s.trc,offroad:.4+.38*s.trc,
     mtRate:.75+.95*s.mt,mtDur:.75+.65*s.mt,inside:vh.drift==='in',bike:vh.type==='bike'}}
+
+/* ==== KPALS BEGIN ==== */
+/* ---------- Pals as racers: a Pal's height and weight decide its class and stats ----------
+   A racer pick is a number (a place in CHARS) or a string ('pal:' and the packed look), so saves, LAN and online carry either one. */
+const PAL_T=8; // the Pal tile sits after the eight racers
+const palPack=p=>'pal:'+PALKIT.pack(p);
+const KPALS=new Map();
+function palRacer(id){
+  let c=KPALS.get(id);if(c!==undefined)return c;
+  const p=PALKIT.unpack(id.slice(4));if(!p){KPALS.set(id,null);return null}
+  const K=PALKIT,w=K.wt(p)/2.5,h=K.ht(p)/3,heft=K.wt(p)+K.ht(p)*.4,cl=heft>=1?2:heft<=-1?0:1,n=v=>clamp(Math.round(v),1,10),T=K.SHIRTC[p.shirt%K.SHIRTC.length];
+  c={id,look:p,name:p.name,cls:['Light','Medium','Heavy'][cl],trk:['clover','runner','cragg'][cl],kc:T[1],ui:T[2],
+    blurb:['Light on the gas, quick to turn.','An all-round build.','Hard to shove, fast on the straights.'][cl],
+    st:{spd:n(6+1.9*w+.7*h),acc:n(6-2.2*w-.7*h),wgt:n(6+3*w+.7*h),hnd:n(6-1.2*w-.9*h),trc:n(6+.3*w),mt:n(6-1.4*w-.5*h)}};
+  if(KPALS.size>400)KPALS.clear();
+  KPALS.set(id,c);return c;
+}
+const chOf=v=>typeof v==='string'?palRacer(v)||CHARS[0]:CHARS[v];
+const isCh=v=>typeof v==='string'||v>=0;
+// what another computer says it picked: a Pal is rebuilt from its look, anything else is a racer's number
+const chSafe=v=>{if(typeof v==='string'){const p=v.length<240&&v.startsWith('pal:')?PALKIT.unpack(v.slice(4)):null;return p?palPack(p):0}return clamp(v|0,0,CHARS.length-1)};
+const chRef=c=>c.look?c.id:CHARS.indexOf(c);
+// the online leaderboard only keeps short ids: a Pal goes up as its class and comes back as a guest of that class
+const chShort=c=>c.look?'pal'+['Light','Medium','Heavy'].indexOf(c.cls):c.id;
+const chById=id=>CHARS.find(c=>c.id===id)||(typeof id!=='string'||!id.startsWith('pal')?undefined:id[3]===':'?palRacer(id)||undefined:palRacer(palPack(Object.assign({},PALKIT.PALS[(+id[3]|0)+1],{name:'Pal',wt:[4,0,3][+id[3]|0],ht:0}))));
+const palGuest=()=>palPack(PALKIT.PALS[Math.floor(R()*PALKIT.PALS.length)]);
+const palLast=()=>{let s=null;try{s=localStorage.getItem('psk_pal')}catch(e){}return s&&palRacer(s)?s:palPack(PALKIT.mine()[0])};
+
+// the driver in voxels. [front hairline, side length] come from the 2D Pal's hair (0 is eye level, down is plus)
+const PH=[[-1.6,1],[-1.2,.8],[-1.4,3.2],[-1.6,5],[-1.8,1],[-2.2,1.5],[-3.6,-2.4],[-2,-1],null,0,[-1.6,2.4],[-1.8,1],[-1,-.4],[-1.6,3.5],[-2.4,-1.6],[-.9,1.6],[-2.8,-.2],[-1.9,4],[-2.2,3],[-2.4,1],[-1.1,4.4],[-2.8,-2],[-1.2,2.8],1];
+function palDriver(v,p){
+  const K=PALKIT,ht=K.ht(p),wt=K.wt(p),S=K.SKIN[p.skin%K.SKIN.length],H=K.HAIRC[p.hc%K.HAIRC.length],T=K.SHIRTC[p.shirt%K.SHIRTC.length],PA=K.PANTC[(p.pants|0)%K.PANTC.length],
+    AC=p.tc?K.SHIRTC[(p.tc-1)%K.SHIRTC.length]:['#a8a8c2','#e6e6f2','#ffffff'],HC=p.hatc?K.SHIRTC[(p.hatc-1)%K.SHIRTC.length]:null,top=p.top|0,hat=p.hat|0,cover=[1,2,6,7,10,11,15].includes(hat);
+  const hw=wt>=2?4:wt<=-1?2:3,ty=7+Math.round(ht*.5),bz=wt>=2?2:1,W='#f4f2fa',E='#1c1730';
+  // legs and shoes
+  v.box(-hw+1,0,0,hw-1,1,5,PA[1]);v.box(0,0,1,0,1,5,PA[0]);v.box(-hw+1,0,6,hw-1,1,6,'#3a2e48');
+  // body
+  const shirt=(x,y,z)=>{const t=ty-y,ax=Math.abs(x);
+    if(top===1&&y&1)return AC[1];if(top===3)return t>2||ax<2&&t>1||ax===2?PA[1]:AC[1];if(top===8&&t>2)return AC[1];if(top===9&&t===3)return AC[1];
+    if(z>0){if(top===5&&ax<1)return t<4?'#c23440':T[1];if(top===5&&ax<2&&t<2)return W;if((top===6||top===7)&&ax<=1&&t>=2&&t<=3)return AC[1];if(top===10&&ax<1)return AC[1];if(top===2&&ax===1&&t>=1&&t<=2)return AC[1]}
+    return y<3?T[0]:T[1]};
+  v.box(-hw,1,-2,hw,ty,bz,shirt);
+  if(wt>=2)v.ell(0,3,bz,hw-.2,2.6,1.6,(x,y)=>top===3?PA[1]:y<3?T[0]:T[1]);
+  if(top===4)v.box(-hw-1,1,-2,hw+1,2,3,T[0]);
+  if(top===2)v.box(-2,ty-1,-3,2,ty,-3,T[0]);
+  v.box(-hw+1,ty,-1,hw-1,ty,bz,T[2]);
+  // arms reach for the wheel
+  const sl=top===10?S[1]:top===3?AC[1]:T[1];
+  v.boxS(hw+1,ty-3,-1,hw+1,ty-1,2,sl);v.boxS(hw,ty-3,3,hw+1,ty-2,4,S[1]);
+  // head: big and round, like the Pal it came from
+  const cy=ty+4.6,rx=4.3,ry=3.9,rz=4.1;
+  v.ell(0,cy,0,rx,ry,rz,(x,y,z)=>y<cy-2.4?S[0]:S[1]);
+  const hr=p.hair%PH.length,hd=PH[hr],U=6.3,hairC=(x,y,z)=>hash2(x*5+z*11+50,y*3)<.12?H[2]:y<cy-1?H[0]:H[1];
+  const f=p.flip?-1:1,mask=(x,y,z,lift)=>{const dx=x*U/rx,dy=(cy-y)*U/ry+(z>0?lift:0),ax=Math.abs(dx);
+    if(hd===null)return false;if(hd===0)return ax<1.7&&dy<-1.8;if(hd===1)return ax>3&&dy<1.4&&dy>-4.2||z<-1.5&&dy<1.4&&dy>-4.2;
+    if(z<=0)return dy<Math.max(hd[1],hr===6?.6:2.2);
+    let l=hd[0];if(hr===12)l=1-(dx*f+6.3)*.42;if(hr===19)l=-2.6+Math.max(0,dx*f+3)*.18;if(hr===0||hr===18||hr===22)l+=(x&1)?.5:-.2;
+    return dy<l||ax>4.2&&z<3&&dy<hd[1]};
+  const thick=hr===6?0:hr===5?1.5:hr===10||hr===22?1:.75;
+  v.ell(0,cy,0,rx+thick,ry+thick,rz+thick,(x,y,z,d)=>{
+    const q=(x/rx)**2+((y-cy)/ry)**2+(z/rz)**2;if(q<=.7||!mask(x,y,z,q>1?1.7:.3))return undefined;
+    if(q<=1)return hairC(x,y,z);
+    if(cover&&y>cy+1)return undefined;
+    if(hr===10&&(x+y+z)%2)return undefined;
+    return hairC(x,y,z)});
+  if(hr===3||hr===17||hr===18||hr===20)v.box(-3,cy-(hr===20?7:5.6),-5,3,cy,-4,hairC);
+  if(hr===4)v.ell(0,cy-.5,-5.6,1.5,3.2,1.5,hairC);
+  if(hr===7&&!cover)v.ell(0,cy+5.4,-1,2,1.7,2,hairC);
+  if(hr===11)for(const s of[-1,1])v.ell(s*5.6,cy-1.6,-1,1.4,3.4,1.4,hairC);
+  if(hr===13)for(const s of[-1,1])v.box(s*4,cy-6,0,s*4,cy-1,1,hairC);
+  if(hr===14&&!cover)for(const s of[-1,1])v.ell(s*3.4,cy+4,-1,1.8,1.8,1.8,hairC);
+  if(hr===19)v.ell(f*5.2,cy-2,-1,1.5,3.6,1.5,hairC);
+  if(hr===21&&!cover)for(const s of[-1,1])v.ell(s*4,cy+3.6,-.5,2.4,2.4,2.4,hairC);
+  if(!cover){
+    if(hr===1)for(const[x,z]of[[-3,0],[0,1],[3,0],[-1,-3],[2,-3]])v.box(x,cy+4,z,x,cy+6,z,H[2]);
+    if(hr===9)for(let z=-4;z<=3;z++)v.box(0,cy+3,z,0,cy+5.6-Math.abs(z+.5)*.4,z,z&1?H[2]:H[1]);
+    if(hr===16)v.ell(0,cy+4,2,3,1.6,1.8,hairC);
+  }
+  // the face is painted on the frontmost voxel
+  const on=(x,y,c)=>{y=Math.round(y);for(let z=7;z>=0;z--)if(v.has(x,y,z)){v.set(x,y,z,c);return}},ey=Math.round(cy-1),eyes=K.EYEC[(p.ec|0)%K.EYEC.length];
+  for(const s of[-1,1]){on(s*2,ey,eyes);if([1,7,8].includes(p.eyes|0))on(s*2,ey+1,S[0]);else on(s*2,ey+1,[2,4,5,9].includes(p.eyes|0)?W:eyes)}
+  const fc=[p.face|0,p.face2|0],gc=K.GLASSC[(p.gc|0)%K.GLASSC.length];
+  if(p.beard>1){for(let x=-3;x<=3;x++)if(p.beard!==2||Math.abs(x)<2)on(x,cy-3,H[0]);if(p.beard===3||p.beard===5){for(let x=-2;x<=2;x++)on(x,cy-2,H[1]);v.ell(0,cy-3.6,2.6,2.6,p.beard===5?3:1.4,1.6,hairC)}}
+  on(0,cy-2.6,[2,4,8,9].includes(p.mouth|0)?'#ffffff':'#8a2e3e');if(p.beard<2){on(-1,cy-2.6,S[0]);on(1,cy-2.6,S[0])}
+  if(fc.includes(7)||!p.face)for(const s of[-1,1])on(s*3,ey-1,mix(S[1],'#f07a7a',.45));
+  if(fc.includes(5))for(const x of[-2,-1,0,1,2])on(x,cy-1.9,H[0]);
+  if(fc.includes(3)){for(let x=-3;x<=3;x++)if(x){on(x,ey,gc);on(x,ey+1,gc)}}
+  else if(fc.includes(2)||fc.includes(6))for(const s of[-1,1]){on(s*3,ey,gc);on(s,ey,gc);on(s*3,ey+1,gc);on(s,ey+1,gc);on(s*2,ey+2,gc);on(s*2,ey-1,gc);on(0,ey+1,gc)}
+  if(fc.includes(11)){on(2*f,ey,E);on(2*f,ey+1,E);on(f,ey+1,E);on(3*f,ey+1,E)}
+  // hats
+  const A=HC||T,Au=['#b07a12','#f2c42a','#fff07a'],hy=Math.round(cy+3),dome=(c,lo)=>v.ell(0,cy,0,rx+1.1,ry+1.1,rz+1.1,(x,y,z)=>y<cy+lo?undefined:((x/rx)**2+((y-cy)/ry)**2+(z/rz)**2)<.8?undefined:y>cy+3?c[2]:c[1]);
+  const disc=(y,r,c,in0)=>{for(let x=-9;x<=9;x++)for(let z=-9;z<=9;z++){const d=Math.hypot(x,z);if(d<=r&&d>=(in0||0))v.set(x,y,z,c)}};
+  switch(hat){
+    case 1:dome(A,1.2);for(let x=-3;x<=3;x++)for(let z=4;z<=7-(Math.abs(x)>2);z++)v.set(x,hy-1,z,A[0]);break;
+    case 2:dome(A,.8);disc(hy-2,5.4,W,4.2);v.ell(0,cy+5.8,0,1.5,1.4,1.5,W);break;
+    case 3:v.boxS(1,hy+2,0,3,hy+3,1,A[1]);v.set(0,hy+2,1,A[0]);v.boxS(3,hy+4,0,3,hy+4,1,A[2]);break;
+    case 4:for(const[x,y]of[[-4,0],[-2,0],[-3,1],[-3,-1]])v.set(x,hy+y,4,'#ff7ab0');v.set(-3,hy,4,'#ffe066');break;
+    case 5:disc(hy-1,5.3,A[1],4);break;
+    case 6:disc(hy+1,3.8,Au[1],2.8);for(const[x,z]of[[-3,1],[3,1],[0,3],[0,-3],[-2,3],[2,3]])v.box(x,hy+2,z,x,hy+3,z,Au[2]);v.set(0,hy+1,4,'#e8484a');break;
+    case 7:for(let i=0;i<7;i++)disc(hy+1+i,3.2-i*.45,i&1?A[2]:A[1]);v.ell(0,hy+8,0,1,1,1,W);break;
+    case 8:v.boxS(2,hy+1,0,4,hy+2,1,A[1]);v.boxS(3,hy+3,0,4,hy+3,1,A[1]);v.boxS(4,hy+4,0,4,hy+4,0,A[1]);v.boxS(3,hy+2,1,3,hy+2,1,'#ff9ac0');break;
+    case 9:for(let a=0;a<=12;a++){const r=Math.PI*a/12;v.set(Math.cos(r)*5.6,cy+Math.sin(r)*5.4,0,'#403a5a')}v.boxS(5,cy-1,-1,6,cy+1,1,A[1]);break;
+    case 10:disc(hy,5.6,'#16141e');for(let i=1;i<6;i++)disc(hy+i,3.4,i===1?'#c23440':'#34303e');break;
+    case 11:disc(hy-1,7,'#ecc868');for(let i=0;i<3;i++)disc(hy+i,3.8-i*.5,i?'#fff0a8':'#c23440');break;
+    case 12:disc(hy+5,3.6,'#ffe14a',2.5);break;
+    case 13:v.boxS(2,hy+1,0,3,hy+7,0,W);v.boxS(2,hy+2,1,2,hy+6,1,'#ff9ac0');break;
+    case 14:v.boxS(3,hy+1,0,4,hy+1,0,'#c23440');v.boxS(4,hy+2,0,4,hy+3,0,'#ee6a70');break;
+    case 15:disc(hy-1,6.6,A[0]);for(let i=0;i<8;i++){const o=i>4?i-4:0;for(let x=-4;x<=4;x++)for(let z=-4;z<=4;z++)if(Math.hypot(x,z)<=3.8-i*.48)v.set(x-o*.6,hy+i,z-o*.5,i===0?Au[1]:A[1])}break;
+  }
+}
+const chBuild=(v,ch)=>ch.look?palDriver(v,ch.look):CH_BUILD[ch.id](v);
+/* ==== KPALS END ==== */
 
 /* ============ VOXEL MODELS ============ */
 class VM{constructor(){this.m=new Map()}
@@ -1087,7 +1542,7 @@ function renderVox(M,yaw,roll,s){
   g.putImageData(id,0,0);return{c:cvs,ax:half-x0,ay:half-y0,s,alb,nrm,msk}}
 const MODELS=new Map(),SPR=new Map();
 function getModel(ch,vh,ph){ph=ph|0;const key=ch.id+'/'+vh.id+(ph?'~'+ph:'');let m=MODELS.get(key);if(m)return m;
-  WPH=ph*TAU/16;const v=new VM(),info=VEH_BUILD[vh.id](v,ch.kc,shade(ch.kc,.66)),c=new VM();CH_BUILD[ch.id](c);vehExtras(v,vh,info,ch.kc);WPH=0;v.merge(c,info.seat[0],info.seat[1],info.seat[2]);
+  WPH=ph*TAU/16;const v=new VM(),info=VEH_BUILD[vh.id](v,ch.kc,shade(ch.kc,.66)),c=new VM();chBuild(c,ch);vehExtras(v,vh,info,ch.kc);WPH=0;v.merge(c,info.seat[0],info.seat[1],info.seat[2]);
   m={key,M:markGloss(prepModel(v),ch.kc),info};MODELS.set(key,m);return m}
 // the vehicle on its own (driver out of the seat for tricks)
 function vehModel(ch,vh,ph){ph=ph|0;const key='v/'+ch.id+'/'+vh.id+'~'+ph;let m=MODELS.get(key);if(m)return m;
@@ -1107,7 +1562,7 @@ function renderParts(parts,yaw,roll,s){let v=[],R=0;for(const pt of parts){const
 const POSED=new Map();
 function compSprite(key,build){let sp=POSED.get(key);if(sp){POSED.delete(key);POSED.set(key,sp);return sp}sp=build();POSED.set(key,sp);if(POSED.size>520)POSED.delete(POSED.keys().next().value);return sp}
 const TQ=a=>Math.round(a/(TAU/24)),TQa=n=>n*TAU/24;
-function charModel(ch){const key='c/'+ch.id;let m=MODELS.get(key);if(m)return m;const v=new VM();CH_BUILD[ch.id](v);m={key,M:prepModel(v)};MODELS.set(key,m);return m}
+function charModel(ch){const key='c/'+ch.id;let m=MODELS.get(key);if(m)return m;const v=new VM();chBuild(v,ch);m={key,M:prepModel(v)};MODELS.set(key,m);return m}
 function sprite(m,ai,roll,s){const key=m.key+'|'+ai+'|'+roll+'|'+s;let sp=SPR.get(key);if(!sp){sp=renderVox(m.M,ai*TAU/32,roll*.17,s);SPR.set(key,sp)}return sp}
 const PORT=new Map();
 function portrait(ch,s){s=s||2;const key=ch.id+s;let p=PORT.get(key);if(!p){p=renderVox(charModel(ch).M,Math.PI*1.12,0,s);PORT.set(key,p)}return p}
@@ -1516,7 +1971,7 @@ function zoneCeil(T,Z,cam,ca,sa,f,hz,cz,fogC,fS,fE){const LGc=litOn()&&T.LG?T.LG
     let fk=(zc-fS)/(fE-fS);fk=fk<0?0:fk>1?1:fk;fk=fk*fk*(3-2*fk);const k1=1-fk,st=zc/f,lv=st<1.6?0:st<3.2?1:2,TX=Z.tex[lv],ts=64>>lv,tm=ts-1,inv=1/(1<<lv);
     let wx=cam.x+zc*(ca-sa*r0),wy=cam.y+zc*(sa+ca*r0);const sx=-sa*zc/f,sy=ca*zc/f,yo=lo>=0?lo*W:-1;let o=y*W;
     for(let x=0;x<W;x++,o++,wx+=sx,wy+=sy){
-      if(yo>=0&&YB[yo+x]<=y)continue;
+      if(yo>=0&&(lo>=YBD[x]?VBYBC[x]:YB[yo+x])<=y)continue;
       if(!sea&&(wx<0||wy<0||wx>=TS||wy>=TS||!ZM[((wy*.25)|0)*G+((wx*.25)|0)]))continue;
       let c;if(fk>.995)c=fogC;else{c=TX[((((wy+oy)*inv)|0)&tm)*ts+((((wx+ox)*inv)|0)&tm)];if(fk>.003)c=(0xff000000|((((c>>16)&255)*k1+fb*fk)<<16)|((((c>>8)&255)*k1+fg*fk)<<8)|(((c&255)*k1+fr*fk)|0))>>>0}
       if(LGc&&wx>=0&&wy>=0&&wx<TS&&wy<TS){const ci=((wy|0)>>1)*LGc.N+((wx|0)>>1);if(LGc.any[ci])c=litPx(LGc,c,ci,.6)}BUF[o]=c;if(y<CEIL.top[x])CEIL.top[x]=y;CEIL.bot[x]=y}}
@@ -1759,7 +2214,7 @@ function statSnap(ch,vh){const s=[];for(const [k] of STATS)s.push((ch.st[k]||0)+
 function mkGhost(e){
   if(typeof PXG==='undefined'||!e||typeof e.d!=='string')return null;
   const dec=PXG.decode(e.d);if(!dec||dec.track!==TRACK.id)return null;
-  const ch=CHARS.find(c=>c.id===e.ch)||CHARS[0],vh=VEHS.find(v=>v.id===e.vh)||VEHS[0];
+  const ch=chById(e.ch)||CHARS[0],vh=VEHS.find(v=>v.id===e.vh)||VEHS[0];
   const g={ch,vh,dec,rec:e,t:isFinite(e.t)?e.t:dec.tMs/1000,m:getModel(ch,vh),P:{inside:vh.drift==='in',bike:vh.type==='bike'},
     x:0,y:0,wz:0,h:0,ma:0,spd:0,air:false,finished:false,fallT:0,lookB:false,cam:null,
     drift:false,dTier:0,boostT:0,starT:0,shrinkT:0,spinT:0,spinA:0,tumbleT:0,trickT:0,trickK:0,trickD:1,
@@ -1795,8 +2250,9 @@ function autoGhosts(id){const lib=ghostLib(id);return lib.length&&lib[0].mine?[l
 // true when the stats stored with a ghost no longer match today's racer+kart (a retune, or a deleted id)
 function staleStats(e){
   if(!e||!e.st||e.st.length!==6)return false;
-  const ch=CHARS.find(c=>c.id===e.ch),vh=VEHS.find(v=>v.id===e.vh);
+  const ch=chById(e.ch),vh=VEHS.find(v=>v.id===e.vh);
   if(!ch||!vh)return true;
+  if(ch.look&&e.ch[3]!==':')return false; // a Pal from the leaderboard: only its class is known
   const s=statSnap(ch,vh);
   for(let i=0;i<6;i++)if(s[i]!==e.st[i])return true;
   return false;
@@ -1828,7 +2284,7 @@ function postTime(rec){
   if(typeof PXA==='undefined'||!PXA.on)return;
   if(!PXA.user()){RACE.post={s:'login'};return}
   RACE.post={s:'send'};
-  PXA.ttSubmit({track:TRACK.id,t:rec.tMs,lap:rec.lap,ch:rec.ch,vh:rec.vh,cc:RACE.cc,st:rec.st,d:rec.d}).then(
+  PXA.ttSubmit({track:TRACK.id,t:rec.tMs,lap:rec.lap,ch:chShort(PLAYER.ch),vh:rec.vh,cc:RACE.cc,st:rec.st,d:rec.d}).then(
     r=>{if(RACE!==R0)return;RACE.post=r&&r.ok?{s:'ok',rank:r.rank,best:r.best}:{s:'fail'}}, // a retry since then owns the screen
     ()=>{if(RACE===R0)RACE.post={s:'fail'}});
 }
@@ -1859,12 +2315,12 @@ function setupRace(cfg){
   if(cfg.entries)list=cfg.entries.map(e=>({ch:e.ch,vh:e.vh,isP:!!e.local,e}));
   else if(cfg.mode==='tt')list=[{ch:cfg.ch,vh:cfg.vh,isP:true}];
   else if(cfg.mode==='demo')list=shuffle(CHARS.slice()).map(c=>({ch:c,vh:VEHS[Math.floor(R()*VEHS.length)],isP:false}));
-  else{const order=cfg.order?cfg.order.map(id=>CHARS.find(c=>c.id===id)):[...shuffle(CHARS.filter(c=>c!==cfg.ch)),cfg.ch];
+  else{const order=cfg.order?cfg.order.map(id=>chById(id)):[...shuffle(CHARS.filter(c=>c!==cfg.ch)),cfg.ch];
     list=order.map(c=>({ch:c,vh:c===cfg.ch?cfg.vh:(cfg.aiVeh&&cfg.aiVeh[c.id])||VEHS[Math.floor(R()*VEHS.length)],isP:c===cfg.ch}))}
   list.forEach((e,slot)=>{const k=makeKart(e.ch,e.vh,e.isP,cfg.cc);k.rid='r'+slot;
     if(e.e){const E=e.e;k.hum=!!(E.local||E.net);k.rid=E.rid||k.rid;k.name=E.name||null;k.tag=E.tag||null;k.tagC=E.tagC||null;k.dev=E.local||null;k.net=E.net||null;k.pi=E.pi;if(E.skill!=null)k.ai.skill=E.skill;if(E.st)k.ai.st=E.st;if(E.opp){k.opp=E.opp;k.pers=E.opp.pers}}const row=Math.floor(slot/2),side=slot%2?1:-1,back=6+row*7+(slot%2)*3,i=((T.N-back)%T.N+T.N)%T.N,l=side*T.hwA[i]*.42;
     k.x=T.cx[i]+T.nx[i]*l;k.y=T.cy[i]+T.ny[i]*l;k.wz=k.gH=hAt(k.x,k.y);k.h=k.ma=T.ang[i];k.idx=i;k.dist=i-T.N;k.pos=slot+1;racers.push(k);if(e.isP)PLAYER=k});
-  if(cfg.mode!=='demo')for(const k of racers)if(!k.hum&&!k.ai.st)k.ai.st=CPU_STYLE[k.ch.id]||null;
+  if(cfg.mode!=='demo')for(const k of racers)if(!k.hum&&!k.ai.st)k.ai.st=CPU_STYLE[k.ch.trk||k.ch.id]||null;
   for(const k of racers)k.wobP=R()*TAU;
   HUMANS=racers.filter(k=>k.isP);PLAYER=HUMANS[0]||racers[0];
   RACE=Object.assign({},cfg,{laps:cfg.mode==='demo'?999:LAPS,t:0,phase:cfg.mode==='demo'?'race':'intro',time:0,ct:0,doneT:0,results:null,paused:false,msg:null,msgT:0,accT:null,beep:-1,goT:0,sel:0});
@@ -2103,7 +2559,7 @@ function startTrick(k,s,perf){k.trick=true;k.trickP=perf;k.rampT=0;k.trickT=.001
 /* ---- trick routines: the driver hops out of the seat and shows who they are.
    u runs 0..1 over TRICK_D seconds. C = driver pose (in the seat's space), V = vehicle pose. */
 const TRICK_D=.62;
-function trickPose(k,u){const d=k.trickD||1,pf=k.trickP?1:0,id=k.ch&&k.ch.id,arc=x=>Math.sin(Math.PI*clamp(x,0,1)),seg=(a,b)=>clamp((u-a)/(b-a),0,1),E=ease;
+function trickPose(k,u){const d=k.trickD||1,pf=k.trickP?1:0,id=k.ch&&(k.ch.trk||k.ch.id),arc=x=>Math.sin(Math.PI*clamp(x,0,1)),seg=(a,b)=>clamp((u-a)/(b-a),0,1),E=ease;
   const C={o:[0,0,0],yw:0,fl:0,rl:0,sx:1,sy:1},V={o:[0,0,0],fl:0,rl:0,sy:1};
   const crouch=Math.sin(Math.PI*seg(0,.12))*.2+Math.sin(Math.PI*seg(.86,1))*.22;
   switch(id){
@@ -2136,7 +2592,7 @@ function trickSprite(k,ai,roll,lod,u){const m=kartModel(k),ph=((Math.floor((k.wp
 function pitchSprite(k,ai,roll,lod,q){const m=kartModel(k);return compSprite('P|'+m.key+'|'+ai+'|'+roll+'|'+lod+'|'+q,()=>renderParts([{M:m.M,tf:{pv:[0,4,0],fl:-q*.13}}],ai*TAU/32,roll*.17,lod))}
 const TRICK_FX={runner:['#58a2e4','#ffffff','#c62f3a'],cragg:['#9aa0a6','#6f7585','#86b94e'],clover:['#ff9ad0','#ffe066','#ffffff','#bdf06e'],harrow:['#e3bd4a','#fbe28a','#b88f2e'],
   sorrel:['#b088e0','#3fd6c8','#9ff5e6'],vespa:['#ffe066','#dff4ff','#e8b21e'],bramble:['#d0566a','#f0e4c8','#5aa04c'],pico:['#7ad0c4','#7ff0ff','#ff6a4a','#fff5c8']};
-function trickFX(k,dt){if(RACE.mode==='demo'||!(k.isP||near(k,200)))return;const u=clamp(k.trickT/TRICK_D,0,1),u0=k._tu||0,id=k.ch&&k.ch.id,cols=TRICK_FX[id]||['#ffffff','#ffe066'],cx=k.x,cy=k.y,z=k.z+6,pc=()=>cols[(R()*cols.length)|0];
+function trickFX(k,dt){if(RACE.mode==='demo'||!(k.isP||near(k,200)))return;const u=clamp(k.trickT/TRICK_D,0,1),u0=k._tu||0,id=k.ch&&(k.ch.trk||k.ch.id),cols=k.ch&&k.ch.look?[k.ch.ui,'#ffffff',k.ch.kc]:TRICK_FX[id]||['#ffffff','#ffe066'],cx=k.x,cy=k.y,z=k.z+6,pc=()=>cols[(R()*cols.length)|0];
   k._tu=u;const cross=a=>u0<a&&u>=a;
   if(R()<dt*(k.trickP?55:32))part(cx+(R()-.5)*8,cy+(R()-.5)*8,z+R()*8,(R()-.5)*18,(R()-.5)*18,R()*12,.4,pc(),1.3,id==='sorrel'||id==='vespa'||id==='pico'?-8:24);
   if(id==='cragg'&&cross(.86))burst(cx,cy,2,16,['#9aa0a6','#6f7585',DUST[TRACK.theme]||'#8a6a40'],46,1.8);
@@ -2683,9 +3139,9 @@ function partCol(pa){const T=TRACK;if(!T||pa.col!==DUST[T.theme])return pa.col;c
 // per-slice tables) draws the identical picture on this lattice.
 const ZS=(()=>{const a=[];let z=2.5;while(z<1300){a.push(z);z+=Math.max(.45,z*.0125)}return new Float32Array(a)})(),NZ=ZS.length,FK=new Float32Array(NZ);
 // one frame buffer + y-buffer per view size (full screen, half, quarter)
-const VB=new Map();let IMG,BUF,GCV,GCX,YB,VBYBC,VBM=null,YBW=0,YBS=1;
-function useVB(w,h){const key=w+'x'+h;let v=VB.get(key);if(!v){if(VB.size>8)VB.clear();const c=mkCanvas(w,h),g=c.getContext('2d'),img=g.createImageData(w,h);v={IMG:img,BUF:new Uint32Array(img.data.buffer),GCV:c,GCX:g,YB:new Int16Array(NZ*w),YBC:new Int16Array(w),MO:new Int32Array(w),MC:new Uint32Array(w),MD:new Uint32Array(w)};VB.set(key,v)}
-  IMG=v.IMG;BUF=v.BUF;GCV=v.GCV;GCX=v.GCX;YB=v.YB;VBYBC=v.YBC;VBM=v;YBW=w;YBS=1}
+const VB=new Map();let IMG,BUF,GCV,GCX,YB,YBD,VBYBC,VBM=null,YBW=0,YBS=1;
+function useVB(w,h){const key=w+'x'+h;let v=VB.get(key);if(!v){if(VB.size>8)VB.clear();const c=mkCanvas(w,h),g=c.getContext('2d'),img=g.createImageData(w,h);v={IMG:img,BUF:new Uint32Array(img.data.buffer),GCV:c,GCX:g,YB:new Int16Array(NZ*w),YBD:new Int16Array(w),YBC:new Int16Array(w),MO:new Int32Array(w),MC:new Uint32Array(w),MD:new Uint32Array(w)};VB.set(key,v)}
+  IMG=v.IMG;BUF=v.BUF;GCV=v.GCV;GCX=v.GCX;YB=v.YB;YBD=v.YBD;VBYBC=v.YBC;VBM=v;YBW=w;YBS=1}
 useVB(W,H);
 /* Ground resolution scale. The raycast below costs one pass per screen pixel, so its cost is the canvas
    area. Full resolution is the default - the picture is meant to be pixel perfect, and 30 fps on a slow
@@ -2731,43 +3187,59 @@ function renderGround(T){
   // neighbouring texels, so the two big texture arrays stay in cache (the old order walked all 300+ mip
   // slices for one column before moving on, which missed on nearly every read). yb is the per-column
   // "already painted down to here" row, exactly as before.
-  for(let x=0;x<W;x++)YBC[x]=H;
+  // module-level lets cost a context load and a hole check per use when the JIT is off (Bromite WebView): locals here
+  const GW=W,GH=H,YBL=YB,BUFL=BUF;
+  for(let x=0;x<GW;x++)YBC[x]=GH;
+  // A column that is finished (painted to the top, or to the horizon with the camera above all terrain) can never
+  // be painted again. YBD[x] records the depth slice it finished at: from there on its y-buffer is just its final
+  // YBC value, so later slices skip it outright, and once every column is finished the far slices are not walked
+  // at all. Readers of YB go through YBD (see occY and zoneCeil): same values, far fewer writes.
+  const DN=YBD;DN.fill(32767);let nDone=0;
   // With the camera above every bit of terrain, a pixel column that is already painted down to the
   // horizon can never be painted again: every further depth slice projects at or above it. That kills
   // most of the far slices (the majority of them) and is exactly the same picture.
   const aboveH=cz>T.hMax+2,hzB=hzI;
-  const r0=(0-W/2+.5)/f,dx0=ca-sa*r0,dy0=sa+ca*r0;
+  // Camera below the top of the terrain: nothing at slice j or further can rise above row hz+(cz-hTop)*zr[j]
+  // (zr shrinks with depth, so that row only moves down), so a column painted up to it is finished too.
+  const hTop=Math.max(T.hMax,outH)+2,oH=slab?NaN:outH;
+  const r0=(0-GW/2+.5)/f,dx0=ca-sa*r0,dy0=sa+ca*r0;
   for(let j=0;j<jE;j++){
     if(R.cs[j]!==csP){csP=R.cs[j];MO.fill(-1)}// texel indices are per mip
     const zi=R.zi[j],zr=R.zr[j],sz=R.sz[j],hmj=R.hm[j],ddj=R.dd[j],duj=R.du[j],bx0=DB?DB[0]/R.cs[j]:1,bx1=DB?(DB[2]+1)/R.cs[j]:0,by0=DB?DB[1]/R.cs[j]:1,by1=DB?(DB[3]+1)/R.cs[j]:0,fk=FK[j],zrp=j?R.zr[j-1]:0,zfj=R.zf[j],cs=R.cs[j];
     const sx=-sa/f*zi,sy2=ca/f*zi,k1=fk>.003?1-fk:0,fog=fk>.995;
-    let wx=R.cix[j]+dx0*zi,wy=R.ciy[j]+dy0*zi;
-    for(let x=0;x<W;x++,wx+=sx,wy+=sy2){
-      const yb=YBC[x];if(yb<=0){YB[j*W+x]=0;continue}
-      if(aboveH&&yb<=hzB){YB[j*W+x]=yb;continue}
-      let h,c,oi=-1;
-      if(wx>=0&&wy>=0&&wx<sz&&wy<sz){oi=(wy|0)*sz+(wx|0);h=hmj[oi];c=ddj[oi]}else{h=slab?NaN:outH;c=out}
-      if(h!==h){YB[j*W+x]=yb;continue}
-      let sy=hz+(cz-h)*zr;sy=sy<0?0:sy|0;
-      if(sy<yb){
+    let yDone=aboveH?hzB:hz+(cz-hTop)*zr;yDone=yDone<0?0:yDone|0;
+    let wx=R.cix[j]+dx0*zi,wy=R.ciy[j]+dy0*zi;const jW=j*GW;
+    // the slice's samples run in a straight line (and += keeps them in order), so its two ends say whether
+    // every column lands inside the map: then the per-column bounds test is skipped
+    const wxE=wx+sx*(GW-1),wyE=wy+sy2*(GW-1),inb=Math.min(wx,wxE)>=.01&&Math.min(wy,wyE)>=.01&&Math.max(wx,wxE)<sz-.01&&Math.max(wy,wyE)<sz-.01;
+    for(let x=0;x<GW;x++,wx+=sx,wy+=sy2){
+      // yDone only grows with j and a finished column's yb no longer changes, so this one test also skips it later
+      const yb=YBC[x];if(yb<=yDone){if(DN[x]>j){DN[x]=j;if(++nDone===GW)break}continue}
+      let h,oi;
+      if(inb||wx>=0&&wy>=0&&wx<sz&&wy<sz){oi=(wy|0)*sz+(wx|0);h=hmj[oi]}else{oi=-1;h=oH}
+      // the row it would reach is sy = max(0, v|0), and sy<yb exactly when v<yb (yb>=1 here); a hole (NaN) fails it too
+      let sy=hz+(cz-h)*zr;if(!(sy<yb)){YBL[jW+x]=yb;continue}
+      sy=sy<0?0:sy|0;
+      {let c=oi>=0?ddj[oi]:out;
         let dl=0,ci=-1;if(oi>=0&&wx>=bx0&&wx<bx1&&wy>=by0&&wy<by1&&!fog){if(MO[x]===oi){dl=MD[x];c=MC[x]}else{ci=((wy*cs)|0)*LGN+((wx*cs)|0);dl=LGd[ci];if(dl)c=dmul(c,dl);MO[x]=oi;MD[x]=dl;MC[x]=c}}// near the camera one texel spans many slices of a column
         const c0=c;if(fog)c=fogC;else if(k1)c=(0xff000000|((((c>>16)&255)*k1+fb*fk)<<16)|((((c>>8)&255)*k1+fg*fk)<<8)|(((c&255)*k1+fr*fk)|0))>>>0;
         if(slab){// top surface rows, then a side face of limited thickness that fades into what is behind
-          const sp=j?hz+(cz-h)*zrp:H,te=Math.min(yb,Math.max(sy+1,Math.ceil(sp)+1));let o=sy*W+x;for(let y=sy;y<te;y++,o+=W)BUF[o]=c;
+          const sp=j?hz+(cz-h)*zrp:GH,te=Math.min(yb,Math.max(sy+1,Math.ceil(sp)+1));let o=sy*GW+x;for(let y=sy;y<te;y++,o+=GW)BUFL[o]=c;
           const fr2=(thick*f)/R.z[j],fe=Math.min(yb,te+Math.ceil(fr2));
           if(fe>te){// a side face shows: its colour (only worked out when it has rows to paint)
           const fz=zfj!==null&&oi>=0&&zfj[oi]===1;let FC=fz?pkMul(c0,.62):fC;if(FL&&!fz&&oi>=0&&!fog){const cf=ci>=0?ci:((wy*cs)|0)*LGN+((wx*cs)|0);if(FL[cf])FC=FL[cf]}if(dl)FC=dmul(FC,dl);const fc0=fog?fogC:k1?(0xff000000|((((FC>>16)&255)*k1+fb*fk)<<16)|((((FC>>8)&255)*k1+fg*fk)<<8)|(((FC&255)*k1+fr*fk)|0))>>>0:FC;
           const lv=lavaF?(fog?fogC:k1?(0xff000000|((((lavaF>>16)&255)*k1+fb*fk)<<16)|((((lavaF>>8)&255)*k1+fg*fk)<<8)|(((lavaF&255)*k1+fr*fk)|0))>>>0:lavaF):0;
-          for(let y=te;y<fe;y++,o+=W){const t=(y-te)/fr2,u=t*t,b=BUF[o],fc=lv?pkLerp(fc0,lv,t*.8):fc0;if(!(b>>>24)){BUF[o]=fc;continue}const g=1-u;BUF[o]=(0xff000000|((((fc>>16)&255)*g+((b>>16)&255)*u)<<16)|((((fc>>8)&255)*g+((b>>8)&255)*u)<<8)|(((fc&255)*g+(b&255)*u)|0))>>>0}}
+          for(let y=te;y<fe;y++,o+=GW){const t=(y-te)/fr2,u=t*t,b=BUFL[o],fc=lv?pkLerp(fc0,lv,t*.8):fc0;if(!(b>>>24)){BUFL[o]=fc;continue}const g=1-u;BUFL[o]=(0xff000000|((((fc>>16)&255)*g+((b>>16)&255)*u)<<16)|((((fc>>8)&255)*g+((b>>8)&255)*u)<<8)|(((fc&255)*g+(b&255)*u)|0))>>>0}}
           YBC[x]=sy;
         }
-        else{for(let y=sy,o=sy*W+x;y<yb;y++,o+=W)BUF[o]=c;YBC[x]=sy}
+        else{for(let y=sy,o=sy*GW+x;y<yb;y++,o+=GW)BUFL[o]=c;YBC[x]=sy}
       }
-      YB[j*W+x]=YBC[x]}
+      YBL[jW+x]=YBC[x]}
+    if(nDone===GW)break;
   }
-  for(let x=0;x<W;x++){const yb=YBC[x];
-    for(let j=jE;j<NZ;j++)YB[j*W+x]=yb;
-    if(!slab)for(let y=hzI,o=hzI*W+x;y<yb;y++,o+=W)BUF[o]=fogC}
+  for(let x=0;x<GW;x++){const yb=YBC[x];
+    if(DN[x]>jE)DN[x]=jE;
+    if(!slab)for(let y=hzI,o=hzI*GW+x;y<yb;y++,o+=GW)BUFL[o]=fogC}
   CEIL.on=false;if(T.Z&&T.Z.mode==='open'&&cz<T.Z.Hc)zoneCeil(T,T.Z,cam,ca,sa,f,hz,cz,fogC,fS,fE);
   GCX.putImageData(IMG,0,0);
   if(scaled){YBS=H/FH;YBW=W;ctx.imageSmoothingEnabled=false;ctx.drawImage(GCV,0,0,W,H,0,0,FW,FH);W=FW;H=FH}
@@ -2779,7 +3251,7 @@ function P3g(x,y,z){return P3(x,y,z+hAt(x,y))}
 function occY(sx,d){const dd=d-Math.max(3,d*.035);if(dd<=ZS[0])return H;let lo=0,hi=NZ-1;while(lo<hi){const m=(lo+hi+1)>>1;if(ZS[m]<dd)lo=m;else hi=m-1}
   // the y-buffer follows the ground buffer, which may be smaller than the view
   const x=sx<0?0:sx>=W?W-1:sx|0,bx=YBW===W?x:(x*YBW/W)|0;
-  return YB[lo*YBW+(bx>=YBW?YBW-1:bx)]/YBS}
+  const k=bx>=YBW?YBW-1:bx;return (lo>=YBD[k]?VBYBC[k]:YB[lo*YBW+k])/YBS}
 function fogA(T,d){const th=T.th,F=T.fogN,s0=F?F.s:th.fogS,e0=F?F.e:th.fogE;let f=(d-s0*.9)/(e0-s0*.9);f=clamp(f,0,1);return 1-f*f}
 // a sprite's silhouette in one colour, drawn over it at some alpha (boost / drift / star flashes, underwater).
 // Cached per sprite and colour: compositing through a scratch canvas every call costs a GPU flush each time.
@@ -3002,7 +3474,7 @@ function menuBG(dark){const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0
 let KEYART=null;
 function keyArtLayers(){if(KEYART&&KEYART.h===H)return KEYART;const r=mkRng(KEYART?KEYART.seed:(Date.now()&0xffff)+7),ids=shuffle(CHARS.map((_,i)=>i),r).slice(0,4);
   const spec=[{x:.88,y:.62,hh:.2,ai:15,rl:0},{x:.6,y:.7,hh:.27,ai:17,rl:0},{x:.78,y:.97,hh:.46,ai:18,rl:-1},{x:.22,y:1.03,hh:.7,ai:13,rl:1}];
-  const racers=spec.map((s,i)=>{const ch=CHARS[ids[i]],vh=VEHS[(ids[i]*3+i)%VEHS.length],m=getModel(ch,vh),sc=Math.max(1,s.hh*H/m.M.R);return Object.assign({ch,sp:renderVox(m.M,s.ai*TAU/32,s.rl*.17,sc)},s)});
+  const racers=spec.map((s,i)=>{const ch=chOf(ids[i]),vh=VEHS[(ids[i]*3+i)%VEHS.length],m=getModel(ch,vh),sc=Math.max(1,s.hh*H/m.M.R);return Object.assign({ch,sp:renderVox(m.M,s.ai*TAU/32,s.rl*.17,sc)},s)});
   return KEYART={h:H,seed:(r()*65535)|0,racers}}
 function keyArt(t){const L=keyArtLayers(),hz=Math.round(H*.44),sw=Math.sin(t*.35);
   let g=ctx.createLinearGradient(0,0,0,hz);g.addColorStop(0,'#2b8ef0');g.addColorStop(1,'#bfe9ff');ctx.fillStyle=g;ctx.fillRect(0,0,W,hz+2);
@@ -3100,8 +3572,8 @@ SCN.main={enter(){Music.play('title')},
   draw(){keyArt(sceneT);ctx.fillStyle='rgba(10,18,40,.25)';ctx.fillRect(0,0,W,H);uiHead('MAIN MENU','Pixel Smash Kart');const L=mainLayout();
     MAINT.forEach((m,i)=>{const x=L.x0+i*(L.tw+L.g),on=SEL.main===i,y=L.y0-(on?3:0),bh=Math.round(L.th*.6);hov(x,y,L.tw,L.th,()=>pickMain(i),()=>SEL.main=i);
       card(x,y,L.tw,L.th,{sel:on,band:m.col,bh});const cx=x+L.tw/2,cy=y+bh/2;
-      if(m.id==='sp'){const sp=portrait(CHARS[(PLRS[0]&&PLRS[0].ch)||0],2),sc=Math.min(1,(bh-8)/sp.c.height);drawSpr(sp,cx,y+bh-3,sc)}
-      else if(m.id==='mp'){[0,2,4,5].forEach((ci,j)=>{const sp=portrait(CHARS[ci],1),sc=Math.min(1,(bh/2-4)/sp.c.height);drawSpr(sp,cx+(j%2?11:-11),y+(j<2?bh/2-1:bh-3),sc)})}
+      if(m.id==='sp'){const sp=portrait(chOf((PLRS[0]&&PLRS[0].ch)||0),2),sc=Math.min(1,(bh-8)/sp.c.height);drawSpr(sp,cx,y+bh-3,sc)}
+      else if(m.id==='mp'){[0,2,4,5].forEach((ci,j)=>{const sp=portrait(chOf(ci),1),sc=Math.min(1,(bh/2-4)/sp.c.height);drawSpr(sp,cx+(j%2?11:-11),y+(j<2?bh/2-1:bh-3),sc)})}
       else if(m.id==='onl')drawGlobe(cx,cy,Math.min(L.tw*.34,bh*.4),sceneT*.35,.35,{mini:true});
       else{const a=UIA.lan;ctx.drawImage(a,Math.round(cx-a.width/2),Math.round(cy-a.height/2));if(Math.floor(sceneT*4)%2){ctx.fillStyle='#ffffff';ctx.fillRect(Math.round(cx-3+((sceneT*20)%8)),Math.round(cy-6),2,1)}}
       const ny=y+bh+5;wrap(m.name,L.tw-8).forEach((l,j)=>txt(l,cx,ny+j*11,{f:'p',size:12,color:UIC.ink,ol:null,align:'center'}));
@@ -3123,7 +3595,7 @@ SCN.spmode={enter(){Music.play('house1')},update(dt){stepDemo(dt);if(rep('mu',dt
     SPM.forEach((m,i)=>{const on=SEL.mode===i,y=top+i*(ch+g),x=x0+(on?8:0),w=lw-8;hov(x0,y,lw,ch,()=>pickSP(i),()=>SEL.mode=i);card(x,y,w,ch,{sel:on});
       rr(x,y,ch,ch,4,m.col);ctx.fillStyle='rgba(255,255,255,.2)';ctx.fillRect(x+3,y+2,ch-6,Math.round(ch*.3));const a=UIA[m.ic];if(a){const k=Math.max(1,Math.floor((ch-10)/Math.max(a.width,a.height)));ctx.drawImage(a,Math.round(x+ch/2-a.width*k/2),Math.round(y+ch/2-a.height*k/2),a.width*k,a.height*k)}
       txt(m.name,x+ch+8,y+Math.max(3,ch/2-14),{f:'p',size:16,color:UIC.ink,ol:null,it:true});wrap(m.d,w-ch-14).slice(0,2).forEach((l,j)=>txt(l,x+ch+8,y+Math.max(17,ch/2+3)+j*9,{color:UIC.mute,ol:null}))});
-    const p=LASTP[0],c=CHARS[p.ch]||CHARS[0],v=VEHS[p.vh]||VEHS[0],cx=Math.round(lw+(W-lw)/2+2),gy=H-44;turntable(cx,gy,Math.min(52,(W-lw)/2-6),c,v,sceneT,H*.42);
+    const p=LASTP[0],c=chOf(p.ch)||CHARS[0],v=VEHS[p.vh]||VEHS[0],cx=Math.round(lw+(W-lw)/2+2),gy=H-44;turntable(cx,gy,Math.min(52,(W-lw)/2-6),c,v,sceneT,H*.42);
     nameBar(c.name,cx,H-32,Math.min(W-lw-12,120),c.ui);uiFoot([['ok','Select'],['back','Back']])}};
 // filled pixel ellipse (no anti-aliasing)
 function pxEll(cx,cy,rx,ry,col){ctx.fillStyle=col;for(let y=-ry;y<=ry;y++){const w=Math.round(rx*Math.sqrt(Math.max(0,1-(y*y)/(ry*ry))));ctx.fillRect(Math.round(cx-w),Math.round(cy+y),w*2,1)}}
@@ -3157,7 +3629,7 @@ SCN.join={enter(){Music.play('title')},
   draw(){menuBG();uiHead('MULTIPLAYER','press OK on your controls to join',UIC.blue);const n=4,g=8,pw=Math.min(88,Math.floor((W-24-(n-1)*g)/n)),ph=Math.min(130,H-70),x0=Math.round((W-(n*pw+(n-1)*g))/2),y0=Math.round(28+(H-64-ph)/2);
     for(let i=0;i<n;i++){const x=x0+i*(pw+g),p=PLRS[i];if(!p){card(x,y0,pw,ph,{bg:'rgba(240,244,250,.55)',edge:'rgba(255,255,255,.5)'});txt('P'+(i+1),x+pw/2,y0+10,{f:'p',size:16,color:'#8a94a4',ol:null,align:'center'});
         const L=['Press OK','to join','','WASD: SPACE','Arrows: ENTER','Pad: A'];L.forEach((l,j)=>txt(l,x+pw/2,y0+40+j*11,{align:'center',color:j<2?UIC.ink:UIC.mute,ol:null}));continue}
-      card(x,y0,pw,ph,{band:p.col,bh:Math.round(ph*.62)});hudTxt('P'+(i+1),x+6,y0+3,16,'#ffffff');const sp=portrait(CHARS[p.ch],2),sc=Math.min(1,(ph*.62-26)/sp.c.height);drawSpr(sp,x+pw/2,y0+ph*.62-3,sc);
+      card(x,y0,pw,ph,{band:p.col,bh:Math.round(ph*.62)});hudTxt('P'+(i+1),x+6,y0+3,16,'#ffffff');const sp=portrait(chOf(p.ch),2),sc=Math.min(1,(ph*.62-26)/sp.c.height);drawSpr(sp,x+pw/2,y0+ph*.62-3,sc);
       txt(DEVNAME[p.dev],x+pw/2,y0+ph*.62+8,{align:'center',color:UIC.ink,ol:null});txt(i===0?(PLRS.length>=2?'OK: continue':'waiting...'):'ready!',x+pw/2,y0+ph-14,{align:'center',color:i===0&&PLRS.length>=2?UIC.green:UIC.mute,ol:null})}
     uiFoot([['ok','Join / Continue'],['back','Leave']])}};
 const MPM=[{id:'vs',name:'VS Race',d:'Pick a course and race. CPUs fill the grid.',ic:'flag',col:UIC.blue},{id:'gp',name:'Grand Prix',d:'Three courses. Most points takes the cup.',ic:'trophy',col:UIC.red}];
@@ -3168,11 +3640,11 @@ SCN.mpmode={enter(){CFG.flow='mp';Music.play('house1')},update(dt){stepDemo(dt);
 /* ---------- racer select: portrait grid on the left, each player's driver spinning on a turntable on the right.
    OK on a racer swaps the grid to vehicle tiles in place; once every player has a ride, the flow moves on ---------- */
 const plrOk=(p)=>dhit(p.dev,'ok'),plrBack=(p)=>dhit(p.dev,'back');
-const CG=4,CGR=()=>Math.ceil(CHARS.length/CG),cgLen=r=>Math.min(CG,CHARS.length-r*CG),VG=5;
+const CG=3,CGN=CHARS.length+1,CGR=()=>Math.ceil(CGN/CG),cgLen=r=>Math.min(CG,CGN-r*CG),cgI=p=>typeof p.ch==='string'?PAL_T:p.ch,cgSet=(p,i)=>{p.ch=i===PAL_T?palLast():i},VG=5;
 function charStage(){return PLRS.length&&PLRS.every(p=>p.lock)?'veh':'char'}
 // every rectangle on the screen for a stage: grid tiles, one turntable and one name bar per player
 function charLayout(st){const n=Math.max(1,PLRS.length),top=26,bot=H-18,gx=8,gw=Math.round(W*.56)-gx,gh=bot-top,g=5,veh=st==='veh';
-  const N=veh?VEHS.length:CHARS.length,cols=veh?VG:CG,rows=Math.ceil(N/cols),lab=veh?0:10;
+  const N=veh?VEHS.length:CGN,cols=veh?VG:CG,rows=Math.ceil(N/cols),lab=veh?0:10;
   const ts=Math.max(24,Math.min(64,Math.floor((gw-(cols-1)*g)/cols),Math.floor((gh-(rows-1)*g)/rows)-lab));
   const tw=cols*ts+(cols-1)*g,th=rows*(ts+lab)+(rows-1)*g,x0=gx+Math.round((gw-tw)/2),y0=top+Math.round((gh-th)/2),tiles=[];
   for(let i=0;i<N;i++)tiles.push({i,x:x0+(i%cols)*(ts+g),y:y0+Math.floor(i/cols)*(ts+lab+g),w:ts,h:ts+lab});
@@ -3181,12 +3653,42 @@ function charLayout(st){const n=Math.max(1,PLRS.length),top=26,bot=H-18,gx=8,gw=
       trw=Math.max(12,Math.min(Math.floor(cw/2)-4,n===1?52:40)),ry=Math.max(3,Math.round(trw*.3)),gy=bar.y-ry-5,head=n===1?48:12;
     cells.push({x:cx0,y:cy0,w:cw,h:chh});bars.push(bar);tts.push({cx:cx0+Math.round(cw/2),gy,rw:trw,hh:Math.max(10,gy-(cy0+head))})}
   return{ts,lab,tiles,cells,tts,bars}}
-SCN.chars={enter(){SEL.cst=null;for(const p of PLRS){p.vlock=false;p._k=null}setupMusic()},
-  update(dt){const st=charStage();
-    if(st==='char'){const wasL=!!(PLRS[0]&&PLRS[0].lock);for(const p of PLRS){const c=p.ch%CG,r=Math.floor(p.ch/CG),n=cgLen(r),R=CGR();
-        if(!p.lock){if(drep(p.dev,'ml',dt)){p.ch=r*CG+(c+n-1)%n;SFX.move()}if(drep(p.dev,'mr',dt)){p.ch=r*CG+(c+1)%n;SFX.move()}
-          const dv=drep(p.dev,'mu',dt)?-1:drep(p.dev,'md',dt)?1:0;if(dv){const r2=(r+dv+R)%R;p.ch=r2*CG+Math.min(c,cgLen(r2)-1);SFX.move()}
-          if(plrOk(p)){p.lock=true;p.vlock=false;SFX.ok();LASTP[p.pi].ch=p.ch}}
+/* ---------- which Pal? opens over racer select: your saved Pals first, then the guests ---------- */
+const PK={p:null,list:[],sel:0,row:0,t:0,L:null};
+const pkOpen=p=>{PK.p=p;PK.list=[...PALKIT.mine().map(l=>({id:palPack(l),own:true})),...PALKIT.PALS.map(l=>({id:palPack(l)}))];const c=typeof p.ch==='string'?p.ch:palLast();PK.sel=Math.max(0,PK.list.findIndex(o=>o.id===c));PK.row=0;PK.t=sceneT;pkLay(true);SFX.ok()};
+function pkLay(follow){const top=26,bot=H-18,gx=8,gw=Math.round(W*.56)-gx,g=4,ts=clamp(Math.floor((gw-4*g)/5),26,44),cols=Math.max(3,Math.floor((gw+g)/(ts+g))),rh=ts+11+g,vis=Math.max(1,Math.floor((bot-top-11)/rh)),rows=Math.ceil(PK.list.length/cols);
+  const r=Math.floor(PK.sel/cols);if(follow){if(r<PK.row)PK.row=r;if(r>=PK.row+vis)PK.row=r-vis+1}PK.row=clamp(PK.row,0,Math.max(0,rows-vis));
+  return PK.L={gx:gx+Math.round((gw-cols*(ts+g)+g)/2),top:top+11,ts,cols,rh,vis,rows,g,bot}}
+function pkDone(ok){const p=PK.p;PK.p=null;if(!ok){SFX.back();return}
+  p.ch=PK.list[PK.sel].id;try{localStorage.setItem('psk_pal',p.ch)}catch(e){}p.lock=true;p.vlock=false;LASTP[p.pi].ch=p.ch;SFX.ok()}
+function pkStep(dt){const d=PK.p.dev,L=pkLay(),n=PK.list.length,s=PK.sel;
+  if(drep(d,'ml',dt))PK.sel=(s+n-1)%n;if(drep(d,'mr',dt))PK.sel=(s+1)%n;if(drep(d,'mu',dt))PK.sel=s-L.cols>=0?s-L.cols:s;if(drep(d,'md',dt))PK.sel=Math.min(n-1,s+L.cols);
+  if(PK.sel!==s){SFX.move();pkLay(true)}
+  if(sceneT-PK.t>.08){if(dhit(d,'ok'))pkDone(true);else if(dhit(d,'back'))pkDone(false)}}
+function drawPK(){menuBG();const L=pkLay(),P=PK.p,multi=PLRS.length>1,ch=chOf(PK.list[PK.sel].id);let baked=0;
+  uiHead('CHOOSE A PAL',multi?'P'+(P.pi+1):'Height and weight set the class',UIC.green);
+  txt(PK.row*L.cols<PK.list.filter(o=>o.own).length?'Your Pals':'Guest Pals',L.gx,L.top-10,{color:'#ffffff'});
+  PK.list.forEach((o,i)=>{const r=Math.floor(i/L.cols)-PK.row;if(r<0||r>=L.vis)return;const x=L.gx+(i%L.cols)*(L.ts+L.g),y=L.top+r*L.rh,c=chOf(o.id),on=i===PK.sel;
+    hov(x,y,L.ts,L.ts+11,()=>{if(PK.sel===i)pkDone(true);else{PK.sel=i;SFX.move()}},()=>{PK.sel=i});
+    card(x,y,L.ts,L.ts+11,{bg:'#ffffff',band:mix(c.ui,'#ffffff',on?.1:.45),bh:L.ts-1,sel:on});
+    if(PORT.has(c.id+2)||baked++<2){const sp=portrait(c,2),sc=Math.min(1,(L.ts-4)/sp.c.height);drawSpr(sp,x+L.ts/2,y+L.ts-2,sc)}else spinner(x+L.ts/2,y+L.ts/2,4,'#8a94a4');
+    ctx.fillStyle='#ffffff';ctx.fillRect(x,y+L.ts-1,L.ts,12);let nm=c.name;while(txtW(nm)>L.ts-2&&nm.length>2)nm=nm.slice(0,-1);txt(nm,x+L.ts/2,y+L.ts+1,{align:'center',color:UIC.ink,ol:null});
+    if(o.own){ctx.fillStyle=UIC.green;ctx.fillRect(x+2,y+2,4,4)}});
+  const ax=L.gx+L.cols*(L.ts+L.g)-L.g;
+  if(PK.row>0)hov(ax-34,L.top-12,16,11,()=>{PK.row--;SFX.move()}),tag('UP',ax-34,L.top-12,UIC.blue);
+  if(PK.row+L.vis<L.rows)hov(ax-16,L.top-12,16,11,()=>{PK.row++;SFX.move()}),tag('DN',ax-16,L.top-12,UIC.blue);
+  const rx=Math.round(W*.56)+8,rw=W-8-rx,cx=rx+rw/2,by=L.bot-16;
+  turntable(cx,by-21,Math.min(rw/2-4,52),ch,VEHS[P.vh]||VEHS[0],sceneT,by-21-82,ch.ui,1);
+  nameBar(ch.name,cx,by,rw,ch.ui);
+  tag(ch.cls.toUpperCase(),rx+2,28,CLS_COL[ch.cls]);
+  [['spd','SPD'],['acc','ACC'],['wgt','WGT'],['hnd','HND'],['mt','MT']].forEach(([s,lb],i)=>{const yy=41+i*8,bw=Math.max(30,rw-34);txt(lb,rx+2,yy-1,{color:'#dfe8f4',ol:null});rr(rx+28,yy,bw,4,2,'rgba(10,16,30,.45)');rr(rx+28,yy,Math.max(2,Math.round(bw*ch.st[s]/10)),4,2,ch.ui)});
+  uiFoot([['lr','Move'],['ok','Choose'],['back','Back']])}
+SCN.chars={enter(){SEL.cst=null;PK.p=null;for(const p of PLRS){p.vlock=false;p._k=null}setupMusic()},
+  update(dt){if(PK.p){pkStep(dt);return}const st=charStage();
+    if(st==='char'){const wasL=!!(PLRS[0]&&PLRS[0].lock);for(const p of PLRS){const ci=cgI(p),c=ci%CG,r=Math.floor(ci/CG),n=cgLen(r),R=CGR();
+        if(!p.lock){if(drep(p.dev,'ml',dt)){cgSet(p,r*CG+(c+n-1)%n);SFX.move()}if(drep(p.dev,'mr',dt)){cgSet(p,r*CG+(c+1)%n);SFX.move()}
+          const dv=drep(p.dev,'mu',dt)?-1:drep(p.dev,'md',dt)?1:0;if(dv){const r2=(r+dv+R)%R;cgSet(p,r2*CG+Math.min(c,cgLen(r2)-1));SFX.move()}
+          if(plrOk(p)){if(cgI(p)===PAL_T){pkOpen(p);return}p.lock=true;p.vlock=false;SFX.ok();LASTP[p.pi].ch=p.ch}}
         else if(plrBack(p)){p.lock=false;SFX.back()}}
       const P1=PLRS[0];if(P1&&!wasL&&!P1.lock&&plrBack(P1)&&sceneT>.1){SFX.back();go(CFG.charBack);return}return}
     for(const p of PLRS){const c=p.vh%VG,r=Math.floor(p.vh/VG),R=Math.ceil(VEHS.length/VG);
@@ -3195,27 +3697,27 @@ SCN.chars={enter(){SEL.cst=null;for(const p of PLRS){p.vlock=false;p._k=null}set
         if(plrOk(p)){p.vlock=true;SFX.ok();LASTP[p.pi].vh=p.vh}else if(plrBack(p)&&sceneT>.1){p.lock=false;SFX.back();return}}
       else if(plrBack(p)){p.vlock=false;SFX.back()}}
     if(PLRS.length&&PLRS.every(p=>p.vlock))CFG.vehNext()},
-  draw(){menuBG();const st=charStage(),veh=st==='veh',multi=PLRS.length>1,P1=PLRS[0];if(!P1)return;
+  draw(){if(PK.p){drawPK();return}menuBG();const st=charStage(),veh=st==='veh',multi=PLRS.length>1,P1=PLRS[0];if(!P1)return;
     uiHead(veh?'CHOOSE YOUR RIDE':'CHOOSE YOUR RACER',CFG.flow==='mp'?PLRS.length+' players':CFG.mode==='tt'?'Time Trial':CFG.flow==='onl'?'Online':CFG.flow==='lan'?'LAN':CCS[CFG.cc].name,UIC.red);
     if(SEL.cst!==st){SEL.cst=st;SEL.cstT=sceneT}const L=charLayout(st),age=sceneT-(SEL.cstT||0);
     // grid: tiles drop in one after another when the stage swaps
     L.tiles.forEach(t=>{const i=t.i,e=clamp((age-i*.025)/.14,0,1);if(e<=0)return;const y=Math.round(t.y-(1-e)*10);ctx.globalAlpha=e;
-      if(!veh){const ch=CHARS[i],on=PLRS.some(p=>p.ch===i);
-        hov(t.x,t.y,t.w,t.h,()=>{if(P1.ch===i&&!P1.lock){P1.lock=true;P1.vlock=false;SFX.ok();LASTP[0].ch=i}else if(!P1.lock)P1.ch=i},()=>{if(!P1.lock)P1.ch=i});
-        card(t.x,y,t.w,t.h+1,{bg:'#ffffff',band:mix(ch.ui,'#ffffff',on?.1:.45),bh:L.ts-1});const sp=portrait(ch,2),sc=Math.min(1,(L.ts-4)/sp.c.height);drawSpr(sp,t.x+t.w/2,y+L.ts-2,sc);
-        ctx.fillStyle='#ffffff';ctx.fillRect(Math.round(t.x),Math.round(y+L.ts-1),t.w,L.lab+1);txt(ch.name,t.x+t.w/2,y+L.ts+1,{align:'center',color:UIC.ink,ol:null})}
+      if(!veh){const ch=i===PAL_T?chOf(palLast()):CHARS[i],on=PLRS.some(p=>cgI(p)===i);
+        hov(t.x,t.y,t.w,t.h,()=>{if(P1.lock)return;if(cgI(P1)!==i)cgSet(P1,i);else if(i===PAL_T)pkOpen(P1);else{P1.lock=true;P1.vlock=false;SFX.ok();LASTP[0].ch=i}},()=>{if(!P1.lock&&cgI(P1)!==i)cgSet(P1,i)});
+        card(t.x,y,t.w,t.h+1,{bg:'#ffffff',band:mix(ch.ui,'#ffffff',on?.1:.45),bh:L.ts-1});const sp=portrait(ch,L.ts>=50?3:2),sc=Math.min(1,(L.ts-4)/sp.c.height);drawSpr(sp,t.x+t.w/2,y+L.ts-2,sc);
+        ctx.fillStyle='#ffffff';ctx.fillRect(Math.round(t.x),Math.round(y+L.ts-1),t.w,L.lab+1);txt(i===PAL_T?'Pal':ch.name,t.x+t.w/2,y+L.ts+1,{align:'center',color:UIC.ink,ol:null})}
       else{const vv=VEHS[i],on=PLRS.some(p=>p.vh===i);
         hov(t.x,t.y,t.w,t.h,()=>{if(P1.vh===i&&!P1.vlock){P1.vlock=true;SFX.ok();LASTP[0].vh=i}else if(!P1.vlock)P1.vh=i},()=>{if(!P1.vlock)P1.vh=i});
         card(t.x,y,t.w,t.h,{bg:'#ffffff',band:mix(vv.type==='kart'?'#58a2e4':'#f08a1c','#ffffff',on?.25:.6),bh:t.h-1});
-        const sp=sprite(vehModel(CHARS[P1.ch],vv),20,0,2),sc=Math.min(1,(t.w-6)/sp.c.width,(t.h-6)/sp.c.height);drawSpr(sp,t.x+t.w/2,y+t.h-4,sc);
+        const sp=sprite(vehModel(chOf(P1.ch),vv),20,0,2),sc=Math.min(1,(t.w-6)/sp.c.width,(t.h-6)/sp.c.height);drawSpr(sp,t.x+t.w/2,y+t.h-4,sc);
         if(vv.drift==='in'){ctx.fillStyle='#b040d0';ctx.fillRect(t.x+t.w-5,y+3,3,6)}}
       ctx.globalAlpha=1});
     // cursors in each player's colour, inset so several on one tile stay visible
-    PLRS.forEach((p,j)=>{const t=L.tiles[veh?p.vh:p.ch];if(!t)return;const ins=j*2,col=multi?p.col:mix('#ff8a10','#ffe85a',pulse());
+    PLRS.forEach((p,j)=>{const t=L.tiles[veh?p.vh:cgI(p)];if(!t)return;const ins=j*2,col=multi?p.col:mix('#ff8a10','#ffe85a',pulse());
       ctx.fillStyle=col;const X=t.x-3+ins,Y=t.y-3+ins,Wd=t.w+6-ins*2,Hd=t.h+6-ins*2;ctx.fillRect(X,Y,Wd,2);ctx.fillRect(X,Y+Hd-2,Wd,2);ctx.fillRect(X,Y,2,Hd);ctx.fillRect(X+Wd-2,Y,2,Hd);
       if(multi)tag('P'+(p.pi+1),X+(j%2?Wd-18:0),Y-(j<2?9:-Hd),p.col)});
     // right side: each player's racer on a turntable that pops when the pick changes, name in a bar underneath
-    PLRS.forEach((p,j)=>{const ch=CHARS[p.ch],v=VEHS[p.vh],T=L.tts[j],B=L.bars[j],C=L.cells[j],k=st+p.ch+'/'+p.vh;if(p._k!==k){p._k=k;p._kt=sceneT}
+    PLRS.forEach((p,j)=>{const ch=chOf(p.ch),v=VEHS[p.vh],T=L.tts[j],B=L.bars[j],C=L.cells[j],k=st+p.ch+'/'+p.vh;if(p._k!==k){p._k=k;p._kt=sceneT}
       const e=clamp((sceneT-p._kt)/.16,0,1),pop=.72+.28*(1-(1-e)*(1-e))+.06*Math.sin(e*Math.PI);
       turntable(T.cx,T.gy,T.rw,ch,v,sceneT+j*.6,T.hh,multi?p.col:ch.ui,pop);
       nameBar((multi?'P'+(p.pi+1)+' ':'')+(veh?v.name:ch.name),B.x+B.w/2,B.y,B.w,multi?p.col:ch.ui);
@@ -3310,7 +3812,7 @@ SCN.ttsetup={
       else if(i===4)txt((typeof PXA!=='undefined'&&PXA.on)?'top 20':'online build only',x+cw-10+(on?3:0),ry+4,{align:'right',color:(typeof PXA!=='undefined'&&PXA.on)?UIC.blue:UIC.mute,ol:null})}
     // the chosen ghost's own stat line, exactly as it was recorded
     const ce=(ch[SEL.ttg]||{}).e;
-    if(ce){const sy=y+chh+6,cn=(CHARS.find(c=>c.id===ce.ch)||{}).name||ce.ch,vn=(VEHS.find(v=>v.id===ce.vh)||{}).name||ce.vh;
+    if(ce){const sy=y+chh+6,cn=(chById(ce.ch)||{}).name||ce.ch,vn=(VEHS.find(v=>v.id===ce.vh)||{}).name||ce.vh;
       txt(cn+' / '+vn,x+10,sy,{color:'#ffffff'});
       txt('SPD '+ce.st[0]+'  ACC '+ce.st[1]+'  WGT '+ce.st[2]+'  HND '+ce.st[3]+'  TRC '+ce.st[4]+'  MT '+ce.st[5],x+10,sy+11,{color:'#c8d0dc'});
       if(staleStats(ce))txt('older stats',x+cw-10,sy+11,{align:'right',color:'#ffcc1a'})}
@@ -3366,7 +3868,7 @@ SCN.ttlb={
       txt(fmtT(e.t/1000),rx+rw-20,ry+3,{align:'right',color:'#ffffff'});
       if(have)txt('*',rx+rw-12,ry+3,{color:'#58e070'})});
     const e=L.top[L.sel];
-    if(e){const yy=y0+6*rh+2,cn=(CHARS.find(c=>c.id===e.ch)||{}).name||e.ch,vn=(VEHS.find(v=>v.id===e.vh)||{}).name||e.vh;
+    if(e){const yy=y0+6*rh+2,cn=(chById(e.ch)||{}).name||e.ch,vn=(VEHS.find(v=>v.id===e.vh)||{}).name||e.vh;
       txt(cn+' / '+vn,rx,yy,{color:'#c8d0dc'});txt(fmtT(e.t/1000)+'  '+(dl.some(x=>x.uid===e.u)?'downloaded':'not downloaded'),rx+rw,yy,{align:'right',color:'#c8d0dc'});
       if(e.st&&e.st.length===6)txt('SPD '+e.st[0]+' ACC '+e.st[1]+' WGT '+e.st[2]+' HND '+e.st[3]+' TRC '+e.st[4]+' MT '+e.st[5],rx,yy+11,{color:'#aab4c4'});
       if(staleStats(e))txt('older stats',rx+rw,yy+11,{align:'right',color:'#ffcc1a'})}
@@ -3434,7 +3936,7 @@ SCN.ghostview={
 
 /* ---------- race setup helpers ---------- */
 // humans in their seats (at the back of the grid) and CPUs on the characters nobody took
-function buildEntries(plrs,solo,cpuSkill){const multi=plrs.length>1;const E=plrs.map((p,i)=>({rid:'p'+i,ch:CHARS[p.ch],vh:VEHS[p.vh],local:p.dev,pi:i,name:multi?'P'+(i+1):(p.name||null),tag:multi?'P'+(i+1):null,tagC:PCOL[i]}));
+function buildEntries(plrs,solo,cpuSkill){const multi=plrs.length>1;const E=plrs.map((p,i)=>({rid:'p'+i,ch:chOf(p.ch),vh:VEHS[p.vh],local:p.dev,pi:i,name:multi?'P'+(i+1):(p.name||null),tag:multi?'P'+(i+1):null,tagC:PCOL[i]}));
   if(solo)return E;const used=new Set(plrs.map(p=>p.ch)),rest=shuffle(CHARS.filter((c,i)=>!used.has(i))),need=Math.max(0,6-E.length);
   const pool=rest.length>=need?rest:rest.concat(shuffle(CHARS.slice()));const cpu=pool.slice(0,need).map(c=>({rid:'c'+c.id+Math.floor(R()*1e6),ch:c,vh:VEHS[Math.floor(R()*VEHS.length)],local:null,skill:cpuSkill}));
   return cpu.concat(E)}
@@ -3725,13 +4227,15 @@ const PXA_CFG={"apiKey":"AIzaSyCqFaPGUiM3b8ZbcgxMNqVyijAUgwLmK_Q","projectId":"p
       if (o) tt[key.slice(7)] = o;
     });
     var friends = [];
+    var pp = rj(ls, 'pixelparty.v1');
     try { var raw = ls.getItem('pixel.friends'); var p = raw ? JSON.parse(raw) : null; if (Array.isArray(p)) friends = p; } catch (e) { }
     return {
       vr: onl && isNum(onl.vr) ? onl.vr : null,
       gsp: clone(gsp),
       tt: tt,
       friends: friends,
-      me: rj(ls, 'pixel.me')
+      me: rj(ls, 'pixel.me'),
+      party: pp && Array.isArray(pp.my) ? goodParty({ pals: pp.my, t: pp.myT || 0, rm: pp.myRm }) : null
     };
   }
 
@@ -3750,6 +4254,72 @@ const PXA_CFG={"apiKey":"AIzaSyCqFaPGUiM3b8ZbcgxMNqVyijAUgwLmK_Q","projectId":"p
     if (m.tt) Object.keys(m.tt).forEach(function (id) { wj(ls, 'psk_tt_' + id, m.tt[id]); });
     if (m.friends) wj(ls, 'pixel.friends', m.friends);
     if (m.me) wj(ls, 'pixel.me', m.me);
+    if (m.party && Array.isArray(m.party.pals)) { // Pixel Party / Pal Maker: only the Pals, the rest of that save stays as it is
+      var pp = rj(ls, 'pixelparty.v1') || {};
+      if (stableJ(pp.my) !== stableJ(m.party.pals) || pp.myT !== m.party.t || stableJ(pp.myRm) !== stableJ(m.party.rm)) {
+        pp.my = clone(m.party.pals); pp.myT = m.party.t;
+        if (m.party.rm) pp.myRm = clone(m.party.rm); else delete pp.myRm;
+        wj(ls, 'pixelparty.v1', pp);
+      }
+    }
+  }
+  function clearPals(ls) { // log out / another account: Pals belong to the account they were made on
+    var pp = rj(ls, 'pixelparty.v1');
+    if (pp) { delete pp.my; delete pp.myT; delete pp.myRm; wj(ls, 'pixelparty.v1', pp); }
+  }
+
+  // ---- Pals (Pal Maker + Pixel Party): {pals: [avatars], t: ms of the last list change, rm: {id: ms deleted}} ----
+  // Each Pal has its own id and edit time, so Pals made on two devices both survive. The order (first = main Pal) follows the newer list.
+  var PAL_NUM = ['skin', 'hair', 'hc', 'shirt', 'eyes', 'pants', 'hat', 'face']; // always stored
+  var PAL_OPT = ['head', 'flip', 'ec', 'brow', 'nose', 'mouth', 'mc', 'beard', 'face2', 'gc', 'top', 'tc', 'hatc', // stored when not 0
+    'ht', 'wt', 'ey', 'es', 'ez', 'er', 'bh', 'bs', 'br', 'ny', 'nz', 'my', 'mz'];
+  var PAL_MAX = 60, PAL_ID = /^[a-z][a-z0-9]{0,9}$/;
+  function stableJ(o) { return JSON.stringify(o === undefined ? null : o); }
+  function goodLook(p) { // name + looks only: what may be shown to other players
+    if (!p || typeof p !== 'object') return null;
+    var name = typeof p.name === 'string' ? p.name.replace(/[^A-Za-z0-9 ]/g, '').slice(0, 8) : '';
+    var o = { name: name.trim() ? name : 'You' };
+    function n(k) { var v = p[k]; return isNum(v) && v >= 0 && v < 64 ? Math.floor(v) : 0; }
+    PAL_NUM.forEach(function (k) { o[k] = n(k); });
+    PAL_OPT.forEach(function (k) { var v = n(k); if (v) o[k] = v; });
+    return o;
+  }
+  function goodPal(p, i, listT) {
+    var o = goodLook(p);
+    if (!o) return null;
+    o.id = typeof p.id === 'string' && PAL_ID.test(p.id) ? p.id : 'p' + i; // Pals saved before ids existed: their place in the list
+    o.t = isNum(p.t) && p.t >= 0 ? Math.round(p.t) : listT;
+    if (typeof p.by === 'string' && p.by) o.by = p.by.replace(/[^A-Za-z0-9_.\- ]/g, '').slice(0, 12); // artist of a Pal saved from the plaza
+    return o;
+  }
+  function goodParty(x) {
+    if (!x || typeof x !== 'object' || !Array.isArray(x.pals)) return null;
+    var t = isNum(x.t) && x.t > 0 ? Math.round(x.t) : 0, seen = {}, pals = [], rm = {};
+    x.pals.slice(0, PAL_MAX).forEach(function (p, i) {
+      var g = goodPal(p, i, t);
+      if (g && !seen[g.id]) { seen[g.id] = 1; pals.push(g); }
+    });
+    if (!pals.length) return null;
+    var o = { pals: pals, t: t };
+    if (x.rm && typeof x.rm === 'object') Object.keys(x.rm).forEach(function (id) { if (PAL_ID.test(id) && isNum(x.rm[id]) && x.rm[id] > 0) rm[id] = Math.round(x.rm[id]); });
+    var ids = Object.keys(rm).sort(function (a, b) { return rm[b] - rm[a] || (a < b ? -1 : 1); }).slice(0, PAL_MAX);
+    if (ids.length) { o.rm = {}; ids.sort().forEach(function (id) { o.rm[id] = rm[id]; }); }
+    return o;
+  }
+  function mergeParty(cloud, local) {
+    var c = goodParty(cloud), l = goodParty(local);
+    if (!c) return l;
+    if (!l) return c;
+    var A = l.t > c.t ? l : c, B = A === l ? c : l, rm = {}, by = {}, out = [], seen = {};
+    [A, B].forEach(function (s) { Object.keys(s.rm || {}).forEach(function (id) { rm[id] = Math.max(rm[id] || 0, s.rm[id]); }); });
+    B.pals.forEach(function (p) { by[p.id] = p; });
+    function put(p) { if (!seen[p.id] && !(rm[p.id] >= p.t && rm[p.id])) { seen[p.id] = 1; out.push(p); } }
+    A.pals.forEach(function (p) { var q = by[p.id]; put(q && q.t > p.t ? q : p); });
+    B.pals.forEach(put);
+    var made = out.filter(function (p) { return p.t > 0; }); // a starter Pal nobody ever edited gives way to real ones
+    if (made.length) out = made;
+    if (!out.length) out = A.pals.slice(0, 1);
+    return goodParty({ pals: out, t: A.t, rm: rm });
   }
 
   function deltas(local, base) {
@@ -3880,7 +4450,7 @@ const PXA_CFG={"apiKey":"AIzaSyCqFaPGUiM3b8ZbcgxMNqVyijAUgwLmK_Q","projectId":"p
 
   var X = {
     normName: normName, guestName: guestName, cgGuestName: cgGuestName, readLocal: readLocal, writeLocal: writeLocal,
-    deltas: deltas, floorFix: floorFix, isNum: isNum, mergeTT: mergeTT, mergeFriends: mergeFriends,
+    deltas: deltas, floorFix: floorFix, isNum: isNum, mergeTT: mergeTT, mergeFriends: mergeFriends, mergeParty: mergeParty, goodParty: goodParty, goodLook: goodLook, clearPals: clearPals,
     VR_DEF: VR_DEF, VR_FLOOR: VR_FLOOR, PW_DEF: PW_DEF, PW_FLOOR: PW_FLOOR
   };
   if (typeof module === 'object' && module.exports) module.exports = X; else G.PXA_CORE = X;
@@ -4214,7 +4784,7 @@ const PXA_CFG={"apiKey":"AIzaSyCqFaPGUiM3b8ZbcgxMNqVyijAUgwLmK_Q","projectId":"p
       var i, k, kill = [];
       for (i = 0; i < ls.length; i++) { k = ls.key(i); if (k && (k.indexOf('psk_tt_') === 0 || k.indexOf('psk_ghost_') === 0)) kill.push(k); }
       kill.forEach(function (key) { ls.removeItem(key); });
-      CORE.writeLocal(ls, { vr: VR_DEF, gsp: {}, friends: [] });
+      CORE.writeLocal(ls, { vr: VR_DEF, gsp: {}, friends: [] }); CORE.clearPals(ls);
     }
 
     // ---- http ----
@@ -4325,7 +4895,8 @@ const PXA_CFG={"apiKey":"AIzaSyCqFaPGUiM3b8ZbcgxMNqVyijAUgwLmK_Q","projectId":"p
         vr: isNum(f.vr) ? Math.round(f.vr) : null,
         gsp: numMap(f.gsp), tt: f.tt && typeof f.tt === 'object' ? f.tt : {}, friends: f.friends && typeof f.friends === 'object' ? f.friends : {},
         codes: Array.isArray(f.codes) ? f.codes : [],
-        cids: Array.isArray(f.cids) ? f.cids : []
+        cids: Array.isArray(f.cids) ? f.cids : [],
+        party: CORE.goodParty(f.party)
       };
     }
 
@@ -4341,7 +4912,7 @@ const PXA_CFG={"apiKey":"AIzaSyCqFaPGUiM3b8ZbcgxMNqVyijAUgwLmK_Q","projectId":"p
       var mf = CORE.mergeFriends(cloud.friends, local.friends, { dev: s.dev, known: s.known || [], recOthers: s.recOthers || {} }, now());
       var codes = cloud.codes.slice();
       if (local.me && local.me.c != null && codes.indexOf(local.me.c) < 0) codes.push(local.me.c);
-      return { mtt: mtt, mf: mf, codes: codes };
+      return { mtt: mtt, mf: mf, codes: codes, mp: CORE.mergeParty(cloud.party, local.party) };
     }
 
     var curBusy = null;
@@ -4355,14 +4926,14 @@ const PXA_CFG={"apiKey":"AIzaSyCqFaPGUiM3b8ZbcgxMNqVyijAUgwLmK_Q","projectId":"p
       for (var attempt = 0; attempt < 3; attempt++) {
         var cloud = await readSave(s.uid, tok);
         var exists = !!cloud;
-        if (!cloud) cloud = { vr: null, gsp: {}, tt: {}, friends: {}, codes: [], cids: [] };
+        if (!cloud) cloud = { vr: null, gsp: {}, tt: {}, friends: {}, codes: [], cids: [], party: null };
         var m = mergeAll(cloud, CORE.readLocal(ls), s);
         var d = cleanD(pend.d);
         var cvr = cloud.vr == null ? VR_DEF : cloud.vr;
 
         if (cloud.cids.indexOf(pend.id) >= 0) { // already applied (lost reply): never apply twice
           return {
-            cloud: { vr: cvr, gsp: cloud.gsp, tt: m.mtt, friends: m.mf.cloud, codes: m.codes },
+            cloud: { vr: cvr, gsp: cloud.gsp, tt: m.mtt, friends: m.mf.cloud, codes: m.codes, party: m.mp },
             mtt: m.mtt, mf: m.mf, applied: true
           };
         }
@@ -4379,10 +4950,10 @@ const PXA_CFG={"apiKey":"AIzaSyCqFaPGUiM3b8ZbcgxMNqVyijAUgwLmK_Q","projectId":"p
           totG[id] = after.gsp[id] + (fl.gsp[id] || 0);
           if (id in d.gsp || step !== 0) incG[id] = step + (id in cloud.gsp ? 0 : PW_DEF);
         });
-        var result = { cloud: { vr: after.vr + fl.vr, gsp: totG, tt: m.mtt, friends: m.mf.cloud, codes: m.codes }, mtt: m.mtt, mf: m.mf };
+        var result = { cloud: { vr: after.vr + fl.vr, gsp: totG, tt: m.mtt, friends: m.mf.cloud, codes: m.codes, party: m.mp }, mtt: m.mtt, mf: m.mf };
 
         if (exists && incVr === 0 && !hasKeys(incG) &&
-          stable(m.mtt) === stable(cloud.tt) && stable(m.mf.cloud) === stable(cloud.friends) && stable(m.codes) === stable(cloud.codes)) {
+          stable(m.mtt) === stable(cloud.tt) && stable(m.mf.cloud) === stable(cloud.friends) && stable(m.codes) === stable(cloud.codes) && stable(m.mp) === stable(cloud.party)) {
           result.noop = true;
           return result;
         }
@@ -4398,9 +4969,11 @@ const PXA_CFG={"apiKey":"AIzaSyCqFaPGUiM3b8ZbcgxMNqVyijAUgwLmK_Q","projectId":"p
         if (incVr !== 0 || !exists) transforms.push({ fieldPath: 'vr', increment: { integerValue: String(incVr) } });
         Object.keys(incG).forEach(function (id) { transforms.push({ fieldPath: fp('gsp', id), increment: { integerValue: String(incG[id]) } }); });
         var cids = cloud.cids.concat([pend.id]).slice(-20);
+        var wf = { tt: m.mtt, friends: m.mf.cloud, codes: m.codes, cids: cids }, wm = ['tt', 'friends', 'codes', 'cids'];
+        if (m.mp) { wf.party = m.mp; wm.push('party'); }
         var w1 = {
-          update: { name: docRoot + '/users/' + s.uid + '/save/main', fields: toFields({ tt: m.mtt, friends: m.mf.cloud, codes: m.codes, cids: cids }) },
-          updateMask: { fieldPaths: ['tt', 'friends', 'codes', 'cids'] },
+          update: { name: docRoot + '/users/' + s.uid + '/save/main', fields: toFields(wf) },
+          updateMask: { fieldPaths: wm },
           updateTransforms: transforms,
           currentDocument: exists ? { updateTime: cloud.updateTime } : { exists: false }
         };
@@ -4471,7 +5044,9 @@ const PXA_CFG={"apiKey":"AIzaSyCqFaPGUiM3b8ZbcgxMNqVyijAUgwLmK_Q","projectId":"p
         known = rf.known.concat(lk.filter(function (c) { return rf.known.indexOf(c) < 0; })); // keep local removals detectable next sync
         recOthers = Object.assign({}, res.mf.recOthers, rf.recOthers);
       }
-      return { vr: vr, gsp: gsp, tt: tt, friends: friends, known: known, recOthers: recOthers, changed: changed };
+      var party = CORE.mergeParty(cloud.party, cur.party);
+      if (stable(party) !== stable(cloud.party || null)) changed = true;
+      return { vr: vr, gsp: gsp, tt: tt, friends: friends, known: known, recOthers: recOthers, party: party, changed: changed };
     }
 
     var inflight = null, again = false, lastOpts = null;
@@ -4506,7 +5081,7 @@ const PXA_CFG={"apiKey":"AIzaSyCqFaPGUiM3b8ZbcgxMNqVyijAUgwLmK_Q","projectId":"p
         if (!sn || sn.uid !== uidTok.uid) return 'skipped'; // logged out mid-sync: leave this device's values alone
         var cur = CORE.readLocal(ls);
         var rb = rebase(snap, cur, res, s);
-        CORE.writeLocal(ls, { vr: rb.vr, gsp: rb.gsp, tt: rb.tt, friends: rb.friends });
+        CORE.writeLocal(ls, { vr: rb.vr, gsp: rb.gsp, tt: rb.tt, friends: rb.friends, party: rb.party });
         putSession({ base: { vr: res.cloud.vr, gsp: cl(res.cloud.gsp) }, known: rb.known, recOthers: rb.recOthers, ut: now(), pend: undefined }, uidTok.uid);
         if (rb.changed) again = true; // player moved while we were syncing: upload the leftover next
         if (anyCommit) await pushProfile(s.uid, tok, res.cloud);
@@ -4838,6 +5413,7 @@ const PXA_CFG={"apiKey":"AIzaSyCqFaPGUiM3b8ZbcgxMNqVyijAUgwLmK_Q","projectId":"p
       ttList: function () { return Promise.resolve({ ok: false, err: 'off' }); },
       ttGhost: function () { return Promise.resolve({ ok: false, err: 'off' }); },
       ttSubmit: function () { return Promise.resolve({ ok: false, err: 'off' }); },
+      plaza: function () { return Promise.resolve({ ok: false, err: 'off' }); },
       uid: function () { return null; }
     };
     return;
@@ -4946,6 +5522,7 @@ const PXA_CFG={"apiKey":"AIzaSyCqFaPGUiM3b8ZbcgxMNqVyijAUgwLmK_Q","projectId":"p
     for (i = 0; i < ls.length; i++) { k = ls.key(i); if (k && (k.indexOf('psk_tt_') === 0 || k.indexOf('psk_ghost_') === 0)) kill.push(k); }
     kill.forEach(lrm);
     CORE.writeLocal(ls, { vr: CORE.VR_DEF, gsp: {} });
+    CORE.clearPals(ls);
     lrm('pixel.friends'); lrm('pixel.me'); lrm('pixel.welcomed'); lrm('pixel.acct.pc');
   }
   async function doLogout() {
@@ -5254,6 +5831,15 @@ const PXA_CFG={"apiKey":"AIzaSyCqFaPGUiM3b8ZbcgxMNqVyijAUgwLmK_Q","projectId":"p
   function uidNow() { var s = net.session(); return s && s.uid ? s.uid : null; }
   function ttList(track) { return net.worker('/tt/list', { track: String(track || '') }); }
   function ttGhost(track, uid) { return net.worker('/tt/ghost', { track: String(track || ''), uid: String(uid || '') }); }
+  // Pal Plaza: browsing works without an account, anything that changes it needs one
+  async function plaza(op, body, sign) {
+    var o = Object.assign({}, body || {});
+    if (sign) {
+      o.idToken = net.session() ? await net.idToken() : null;
+      if (!o.idToken) return { ok: false, err: 'login' };
+    }
+    return net.worker('/plaza/' + op, o);
+  }
   async function ttSubmit(o) {
     if (!uidNow()) return { ok: false, err: 'login' };
     var idt = await net.idToken();
@@ -5301,7 +5887,8 @@ const PXA_CFG={"apiKey":"AIzaSyCqFaPGUiM3b8ZbcgxMNqVyijAUgwLmK_Q","projectId":"p
     uid: uidNow,
     ttList: ttList,
     ttGhost: ttGhost,
-    ttSubmit: ttSubmit
+    ttSubmit: ttSubmit,
+    plaza: plaza
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 /* ==== PXACCT END ==== */
@@ -5530,7 +6117,7 @@ SCN.onlsearch={enter(){Music.play('wfc')},
     card(lx,28,lw,chH,{r:4});spinner(lx+11,38,4,UIC.green);txt(S+(dots?'.'.repeat(1+Math.floor(sceneT*2)%3):''),lx+22,34,{color:UIC.ink,ol:null});
     txt(cnt,one?lx+lw-6:lx+22,one?34:44,{align:one?'right':'left',color:UIC.mute,ol:null});
     const rows=[{name:ONL.name,code:L.code,vr:ONL.vr,me:true,ch:PLRS[0].ch}].concat(ONL.room),y0=one?54:64,rh=Math.max(12,Math.min(19,Math.floor((H-y0-22)/rows.length))),ch=rh-3;rows.forEach((o,i)=>{const y=y0+i*rh,e=o.me?1:clamp((sceneT-o.born)*5,0,1),ty=y+Math.round((ch-7)/2);ctx.globalAlpha=e;
-      card(lx-(1-e)*20,y,lw,ch,{r:3,bg:o.me?'#fff2b0':'#ffffff',shadow:false});const sp=portrait(CHARS[o.ch>=0?o.ch:0],1);if(o.ch>=0||o.me)drawSpr(sp,lx+10,y+ch-1,Math.min(1,(ch-2)/sp.c.height));else spinner(lx+10,y+ch/2,3,'#8a94a4');
+      card(lx-(1-e)*20,y,lw,ch,{r:3,bg:o.me?'#fff2b0':'#ffffff',shadow:false});const sp=portrait(chOf(isCh(o.ch)?o.ch:0),1);if(isCh(o.ch)||o.me)drawSpr(sp,lx+10,y+ch-1,Math.min(1,(ch-2)/sp.c.height));else spinner(lx+10,y+ch/2,3,'#8a94a4');
       nameTxt(o.name,lx+22,ty,{color:UIC.ink,ol:null});tag(o.code,lx+lw-58,ty-1,o.real&&!o.me?UIC.green:'#5a6070');txt(o.vr,lx+lw-6,ty,{align:'right',color:UIC.blue,ol:null});ctx.globalAlpha=1});
     uiFoot([['back','Stop Searching']])}};
 /* ---------- course vote ---------- */
@@ -5558,7 +6145,7 @@ SCN.onlvote={enter(){ONL.cur=Math.floor(R()*TRACKS.length);ONL.myVote=-1;ONL.vt=
       let n=0;if(mine){disc(x+8,y+8,5,UIC.yel);n++}for(const v of ONL.votes)if(v.v===i){disc(x+8+n*8,y+8,4,'#58e070');n++}}
     const lx=W-lw-10,all=[{me:true,v:ONL.myVote,name:ONL.name,ch:PLRS[0].ch}].concat(ONL.votes.map(v=>({v:v.v,name:v.o.name,ch:v.o.ch})));
     const vrh=Math.max(12,Math.min(24,Math.floor((H-52)/all.length))),vch=vrh-3,big=vch>=19;
-    all.forEach((p,i)=>{const y=30+i*vrh,rl=ONL.roll&&ONL.roll.i===i;card(lx,y,lw,vch,{r:3,sel:rl,bg:p.me?'#fff2b0':'#ffffff',shadow:false});const sp=portrait(CHARS[Math.max(0,p.ch|0)],1);drawSpr(sp,lx+9,y+vch-1,Math.min(1,(vch-3)/sp.c.height));
+    all.forEach((p,i)=>{const y=30+i*vrh,rl=ONL.roll&&ONL.roll.i===i;card(lx,y,lw,vch,{r:3,sel:rl,bg:p.me?'#fff2b0':'#ffffff',shadow:false});const sp=portrait(chOf(isCh(p.ch)?p.ch:0),1);drawSpr(sp,lx+9,y+vch-1,Math.min(1,(vch-3)/sp.c.height));
       const tn=p.v<0?'...':p.v>=TRACKS.length?'Random':TRACKS[p.v].name;
       if(big){txt(p.name,lx+20,y+2,{color:UIC.ink,ol:null});fitTxt(tn,lx+20,y+11,lw-50,{color:p.v<0?'#9aa4b4':UIC.blue,ol:null});if(p.v>=0&&p.v<TRACKS.length)drawShot(TRACKS[p.v],lx+lw-26,y+3,22,14)}
       else{const ty=y+Math.round((vch-7)/2);fitTxt(p.name,lx+20,ty,lw-50,{color:UIC.ink,ol:null});if(p.v>=0&&p.v<TRACKS.length)drawShot(TRACKS[p.v],lx+lw-24,y+1,20,vch-2);else txt(p.v<0?'...':'?',lx+lw-6,ty,{align:'right',color:p.v<0?'#9aa4b4':UIC.blue,ol:null})}});
@@ -5569,7 +6156,7 @@ SCN.onlvote={enter(){ONL.cur=Math.floor(R()*TRACKS.length);ONL.myVote=-1;ONL.vt=
 const OPPTAG='#58a2e4';
 function onlRace(ti){ONL.lastT=ti;const p=PLRS[0];const r=R();ONL.conn=ONL.mode==='region'?(r<.75?'good':r<.95?'ok':'bad'):(r<.55?'good':r<.87?'ok':'bad');ONL.myRid='me';
   if(ROL.on&&ROL.role==='host'){rolHostRace(ti);return}
-  const ent=[{rid:'me',ch:CHARS[p.ch],vh:VEHS[p.vh],local:'any',name:ONL.name,vr:ONL.vr}].concat(ONL.room.map(o=>({rid:'o'+o.id,ch:CHARS[o.ch],vh:VEHS[o.vh],local:null,name:o.name,tag:o.name,tagC:OPPTAG,skill:o.skill||clamp(.66+(o.vr-1000)/7000,.55,1.08),vr:o.vr,opp:o,st:o.st})));
+  const ent=[{rid:'me',ch:chOf(p.ch),vh:VEHS[p.vh],local:'any',name:ONL.name,vr:ONL.vr}].concat(ONL.room.map(o=>({rid:'o'+o.id,ch:chOf(o.ch),vh:VEHS[o.vh],local:null,name:o.name,tag:o.name,tagC:OPPTAG,skill:o.skill||clamp(.66+(o.vr-1000)/7000,.55,1.08),vr:o.vr,opp:o,st:o.st})));
   shuffle(ent);ONL.vrOf={};for(const e of ent)ONL.vrOf[e.rid]=e.vr;loadRace({mode:'vs',cc:2,track:ti,entries:ent,hook:ONLH,sig:3,subT:'Online  -  '+(ONL.mode==='region'?'Regional':'Worldwide')})}
 const NEUTRAL={steer:0,acc:false,brk:false,drift:false,itemP:false,itemH:false,back:false};
 // your inputs go straight to your kart (no delay); the other racers arrive over the simulated network
@@ -5641,7 +6228,7 @@ const NET={role:null,id:null,peers:[],conns:{},pending:null,reply:'',err:'',seat
   sendLobby(){if(NET.role!=='host')return;NET.send({t:'lobby',seats:Object.values(NET.seats),lobby:NET.lobby})},
   recv(m,from){switch(m.t){
     case'welcome':if(NET.role!=='client')break;NET.id=m.id;lanPop.hide();CFG.flow='lan';PLRS=[newPlr('any',0)];CFG.charBack='lanlobby';CFG.vehNext=()=>{NET.send({t:'pick',ch:PLRS[0].ch,vh:PLRS[0].vh,name:ONL.name||''});go('lanlobby')};go('chars');break;
-    case'pick':if(NET.role!=='host')break;{const s=NET.seats[from];if(s){s.ch=clamp(m.ch|0,0,CHARS.length-1);s.vh=clamp(m.vh|0,0,VEHS.length-1);s.ready=true;if(m.name&&/^[A-Za-z0-9_.\-]{1,12}$/.test(m.name))s.name=m.name;NET.sendLobby();SFX.tick()}}break;
+    case'pick':if(NET.role!=='host')break;{const s=NET.seats[from];if(s){s.ch=chSafe(m.ch);s.vh=clamp(m.vh|0,0,VEHS.length-1);s.ready=true;if(m.name&&/^[A-Za-z0-9_.\-]{1,12}$/.test(m.name))s.name=m.name;NET.sendLobby();SFX.tick()}}break;
     case'in':if(NET.role!=='host')break;{const q=NET.inp[from]||(NET.inp[from]={c:NEUTRAL,item:false,itemP:false});const c=m.c||{};if(c.item&&!q.item)q.itemP=true;q.item=!!c.item;q.c={steer:clamp(+c.steer||0,-1,1),pa:clamp(+c.pa||0,-1,1),kb:!!c.kb,acc:!!c.acc,brk:!!c.brk,drift:!!c.drift,itemH:!!c.item,back:!!c.brk}}break;
     case'lobby':if(NET.role!=='client')break;NET.seatList=m.seats;NET.lobby=m.lobby;break;
     case'start':if(NET.role!=='client')break;lanClientStart(m);break;
@@ -5683,16 +6270,16 @@ SCN.lanlobby={enter(){Music.play('title');SEL.lob=0},
     if(hit('ok')&&!(host&&(O[SEL.lob]==='Course'||O[SEL.lob]==='Speed')))lanLobbyDo(SEL.lob);if(hit('back')){SFX.back();lanLobbyDo(n-1)}},
   draw(){menuBG();const host=NET.role==='host',L=NET.lobby||{track:0,cc:1};uiHead('LAN ROOM',host?'you are hosting':'connected to host',UIC.orange);
     const lw=Math.min(180,Math.round(W*.45)),lx=10,S=lanSeats();for(let i=0;i<4;i++){const s=S[i],y=28+i*26;card(lx,y,lw,22,{r:3,bg:s?(s.id===NET.id||host&&s.id==='h'?'#fff2b0':'#ffffff'):'rgba(240,244,250,.5)',shadow:!!s});rr(lx,y,6,22,3,PCOL[i]);
-      if(!s){txt('open seat',lx+14,y+7,{color:'#8a94a4',ol:null});continue}if(s.ch>=0){const sp=portrait(CHARS[s.ch],1);drawSpr(sp,lx+18,y+21,Math.min(1,19/sp.c.height))}else spinner(lx+18,y+11,4,'#8a94a4');
-      txt(s.name+(s.id==='h'?' (host)':''),lx+32,y+3,{color:UIC.ink,ol:null});txt(s.ready?CHARS[s.ch].name+' / '+VEHS[s.vh].name:'choosing a racer...',lx+32,y+12,{color:s.ready?UIC.mute:'#c08030',ol:null})}
+      if(!s){txt('open seat',lx+14,y+7,{color:'#8a94a4',ol:null});continue}if(isCh(s.ch)){const sp=portrait(chOf(s.ch),1);drawSpr(sp,lx+18,y+21,Math.min(1,19/sp.c.height))}else spinner(lx+18,y+11,4,'#8a94a4');
+      txt(s.name+(s.id==='h'?' (host)':''),lx+32,y+3,{color:UIC.ink,ol:null});txt(s.ready?chOf(s.ch).name+' / '+VEHS[s.vh].name:'choosing a racer...',lx+32,y+12,{color:s.ready?UIC.mute:'#c08030',ol:null})}
     const px=lx+lw+12,pw=W-px-10,ph=Math.round(pw*9/16*.7);card(px,28,pw,ph+14,{r:3});drawShot(TRACKS[L.track],px+2,30,pw-4,ph-2);txt(TRACKS[L.track].name+'  '+CCS[L.cc].name,px+4,28+ph+2,{color:UIC.ink,ol:null});
     const O=host?LOBO_H:LOBO_C,oy=28+ph+22;O.forEach((o,i)=>{const y=oy+i*17,on=SEL.lob===i;if(y>H-30)return;hov(px,y,pw,14,()=>{SEL.lob=i;if(o!=='Course'&&o!=='Speed')lanLobbyDo(i)},()=>SEL.lob=i);card(px+(on?3:0),y,pw,14,{sel:on,r:7,shadow:false});
       const v=o==='Course'?'< '+TRACKS[L.track].name+' >':o==='Speed'?'< '+CCS[L.cc].name+' >':'';txt(o,px+8+(on?3:0),y+3,{color:o==='Start Race'?UIC.green:UIC.ink,ol:null});if(v)txt(v,px+pw-6+(on?3:0),y+3,{align:'right',color:UIC.blue,ol:null})});
     if(!host)txt('Waiting for the host to start the race...',lx,H-30,{color:'#ffffff'});uiFoot([['lr','Change'],['ok','Select'],['back',host?'Close':'Leave']])}};
 /* host: build the grid, tell everyone, run the race */
-function lanEntries(){const S=lanSeats().filter(s=>s.ready&&s.ch>=0);const E=S.map((s,i)=>({rid:s.id,ch:CHARS[s.ch],vh:VEHS[s.vh],name:s.name,tag:s.name,tagC:PCOL[i],net:s.id==='h'?null:s.id,pi:i,host:s.id==='h'}));
+function lanEntries(){const S=lanSeats().filter(s=>s.ready&&isCh(s.ch));const E=S.map((s,i)=>({rid:s.id,ch:chOf(s.ch),vh:VEHS[s.vh],name:s.name,tag:s.name,tagC:PCOL[i],net:s.id==='h'?null:s.id,pi:i,host:s.id==='h'}));
   const used=new Set(S.map(s=>s.ch)),rest=shuffle(CHARS.filter((c,i)=>!used.has(i)));while(E.length<6&&rest.length){const c=rest.shift();E.unshift({rid:'c'+c.id,ch:c,vh:VEHS[Math.floor(R()*VEHS.length)],name:null})}return E}
-function lanHostStart(){if(NET.role!=='host')return;const E=lanEntries(),L=NET.lobby;const wire=E.map(e=>({rid:e.rid,ch:CHARS.indexOf(e.ch),vh:VEHS.indexOf(e.vh),name:e.name,tagC:e.tagC,net:e.net,host:e.host}));
+function lanHostStart(){if(NET.role!=='host')return;const E=lanEntries(),L=NET.lobby;const wire=E.map(e=>({rid:e.rid,ch:chRef(e.ch),vh:VEHS.indexOf(e.vh),name:e.name,tagC:e.tagC,net:e.net,host:e.host}));
   NET.send({t:'start',track:L.track,cc:L.cc,entries:wire});NET.inRace=true;NET.inp={};
   const ent=E.map(e=>Object.assign({},e,{local:e.host?'any':null,tag:e.host?null:e.name}));loadRace({mode:'vs',cc:L.cc,track:L.track,entries:ent,hook:LANH,sig:3,subT:'LAN race'})}
 const KF=['x','y','wz','z','h','ma','spd','drift','dTier','boostT','starT','shrinkT','rushT','spinT','spinA','tumbleT','fallT','invT','squashT','item','itemN','roulT','gT','held','orbit','lap','pos','finished','finishT','dist','idx','lean','steerVis','msg','msgT','wrongT','hornetWarn','air','offT','orbA','finT','place','hum'];
@@ -5706,7 +6293,7 @@ const LANH={livePause:true,pauseOpts:['Continue','End Race'],pauseDo(i){if(i===0
 function lanToLobby(){NET.send({t:'tolobby'});NET.inRace=false;Engine.stop();Music.rate=1;startDemo();go('lanlobby')}
 /* client: same grid, no physics, mirror the host's state */
 function lanClientStart(m){NET.inRace=true;NET.lastS=null;const myS=(NET.seatList||[]).find(s=>s.id===NET.id);
-  const ent=m.entries.map(e=>({rid:e.rid,ch:CHARS[e.ch]||CHARS[0],vh:VEHS[e.vh]||VEHS[0],name:e.name,tag:e.rid===NET.id?null:e.name,tagC:e.tagC,local:e.rid===NET.id?'any':null,net:e.net||e.host?(e.rid):null}));
+  const ent=m.entries.map(e=>({rid:e.rid,ch:chOf(e.ch)||CHARS[0],vh:VEHS[e.vh]||VEHS[0],name:e.name,tag:e.rid===NET.id?null:e.name,tagC:e.tagC,local:e.rid===NET.id?'any':null,net:e.net||e.host?(e.rid):null}));
   lanPop.hide();POP.hide();loadRace({mode:'vs',cc:m.cc,track:m.track,entries:ent,hook:LANC,sig:3,subT:'LAN race'})}
 function lanClientRes(m){const by={};for(const k of racers)by[k.rid]=k;const res=[];for(const [rid,ft,est,pl] of m.order){const k=by[rid];if(!k)continue;k.finishT=ft;k.est=est;k.place=pl;res.push(k)}RACE.results=res;RACE.phase='done';RACE.sel=0}
 const LANC={livePause:true,pauseOpts:['Continue','Leave Room'],pauseDo(i){if(i===0)RACE.paused=false;else{netCleanup();Engine.stop();startDemo();go('lan')}},
@@ -5785,7 +6372,7 @@ function pickChar(p){return wPick(CHARS.map((c,i)=>CH_POP[i]*(p==='sweat'&&c.st.
 function pickVeh(p){return wPick(VEHS.map(v=>p==='sweat'?(v.st.spd>=7?3:.35):p==='bagger'?(v.st.acc>=6?1.6:1):p==='casual'?1:(v.st.spd>=7?1.3:1)))}
 function newOpp(){let fc,F;do{fc=FR.fakeCode();F=FR.fake(fc)}while(F.name===ONL.name||ONL.room.some(o=>o.name===F.name));const c=cityNear(),vr=Math.max(100,Math.round(ONL.vr*(ONL.mode==='region'?.75+R()*.5:.55+R()*.9)+(R()-.5)*600+(R()<.1?1500+R()*2500:0))),pers=pickPers(vr),S=ONL_STYLE[pers];
   const st=Object.assign({},S);if(pers==='afk')st.afkT=R()<.7?1e9:6+R()*14;const base=clamp(.66+(vr-1000)/7000,.55,1.08),skill=clamp(base*.5+lerp(S.sk[0],S.sk[1],R())*.5,.5,1.12);
-  return{id:ONL.nid++,name:F.name,fc,city:c[0],code:c[3],lat:c[1]+(R()-.5)*1.5,lon:c[2]+(R()-.5)*1.5,vr,ch:-1,main:R()<.5?F.main%CHARS.length:pickChar(pers),vh:pickVeh(pers),born:sceneT,pers,st,skill}}
+  return{id:ONL.nid++,name:F.name,fc,city:c[0],code:c[3],lat:c[1]+(R()-.5)*1.5,lon:c[2]+(R()-.5)*1.5,vr,ch:-1,main:R()<.1?palGuest():R()<.5?F.main%CHARS.length:pickChar(pers),vh:pickVeh(pers),born:sceneT,pers,st,skill}}
 // characters can repeat online: everyone picks their own main
 function onlChars(){ONL.room.forEach(o=>{if(o.real)return;o.ch=R()<.82?o.main:pickChar(o.pers);if(R()<.25)o.vh=pickVeh(o.pers)})}
 
@@ -5898,7 +6485,7 @@ function rolIncoming(c){c.on('data',m=>{if(!m)return;
     if(m.t==='hello'&&!ROL.conns[c.peer]){const open=scene==='onlsearch'&&['search','found','stay','left'].includes(ONL.phase)&&ONL.room.filter(o=>o.real).length<11&&m.g==='psk1'&&!ROL.ban[c.peer]&&!(FR.kind(m.fc)==='real'&&ROL.banFc[FR.clean(m.fc)]);
       if(!open){try{c.send({t:'full'})}catch(e){}setTimeout(()=>{try{c.close()}catch(e){}},400);return}
       ROL.conns[c.peer]=c;const nm=/^[A-Za-z0-9_.\-]{1,12}$/.test(m.name||'')?m.name:'Player';
-      const o={id:ONL.nid++,net:c.peer,real:true,name:nm,city:'',code:String(m.code||'--').slice(0,3),lat:+m.lat||0,lon:+m.lon||0,vr:clamp(m.vr|0,1,99999),ch:clamp(m.ch|0,0,CHARS.length-1),vh:clamp(m.vh|0,0,VEHS.length-1),born:sceneT,pers:'chill',fc:FR.kind(m.fc)==='real'?FR.clean(m.fc):null,fl:Array.isArray(m.fl)?m.fl.slice(0,100).map(String):null};FR.meet(o);
+      const o={id:ONL.nid++,net:c.peer,real:true,name:nm,city:'',code:String(m.code||'--').slice(0,3),lat:+m.lat||0,lon:+m.lon||0,vr:clamp(m.vr|0,1,99999),ch:chSafe(m.ch),vh:clamp(m.vh|0,0,VEHS.length-1),born:sceneT,pers:'chill',fc:FR.kind(m.fc)==='real'?FR.clean(m.fc):null,fl:Array.isArray(m.fl)?m.fl.slice(0,100).map(String):null};FR.meet(o);
       o.main=o.ch;if(roomFull()){const i=ONL.room.findIndex(x=>!x.real);if(i>=0)ONL.room.splice(i,1)}ONL.room.push(o);
       c.send({t:'welcome'});rolRoom();SFX.tick();return}
     rolRecv(m,c.peer)});
@@ -6012,14 +6599,14 @@ function rolRoll(m){if(ONL.myVote<0)ONL.myVote=ONL.cur;const all=[{me:true,v:ONL
 function rolHostRace(ti){ROL.raceN++;ROL.ready={};ROL.own={};ONL.vrOf={};ONL.myRid='oH';const p=PLRS[0];
   const W=shuffle([{id:'H',net:'h',real:true,name:ONL.name,vr:ONL.vr,ch:p.ch,vh:p.vh}].concat(ONL.room)).map(o=>({rid:'o'+o.id,ch:o.ch,vh:o.vh,name:o.name,vr:o.vr,net:o.real?o.net:null,real:!!o.real}));
   const ent=W.map(w=>{ROL.own[w.rid]=w.real?w.net:'h';ONL.vrOf[w.rid]=w.vr;const o=ONL.room.find(o=>'o'+o.id===w.rid);
-    if(w.net==='h')return{rid:w.rid,ch:CHARS[w.ch],vh:VEHS[w.vh],local:'any',name:ONL.name,vr:ONL.vr};
-    if(w.real)return{rid:w.rid,ch:CHARS[w.ch],vh:VEHS[w.vh],local:null,net:w.net,name:w.name,tag:w.name,tagC:OPPTAG,vr:w.vr};
-    return{rid:w.rid,ch:CHARS[o.ch],vh:VEHS[o.vh],local:null,name:o.name,tag:o.name,tagC:OPPTAG,skill:o.skill||clamp(.66+(o.vr-1000)/7000,.55,1.08),vr:o.vr,opp:o,st:o.st}});
+    if(w.net==='h')return{rid:w.rid,ch:chOf(w.ch),vh:VEHS[w.vh],local:'any',name:ONL.name,vr:ONL.vr};
+    if(w.real)return{rid:w.rid,ch:chOf(w.ch),vh:VEHS[w.vh],local:null,net:w.net,name:w.name,tag:w.name,tagC:OPPTAG,vr:w.vr};
+    return{rid:w.rid,ch:chOf(o.ch),vh:VEHS[o.vh],local:null,name:o.name,tag:o.name,tagC:OPPTAG,skill:o.skill||clamp(.66+(o.vr-1000)/7000,.55,1.08),vr:o.vr,opp:o,st:o.st}});
   rolSend({t:'race',r:ROL.raceN,track:ti,ent:W});
   loadRace({mode:'vs',cc:2,track:ti,entries:ent,hook:ONLH,sig:3,subT:'Online  -  '+(ONL.mode==='region'?'Regional':'Worldwide')})}
 function rolClientRace(m){ROL.raceN=m.r;ROL.own={};ONL.vrOf={};ONL.lastT=m.track;ONL.conn='good';ONL.quits=[];
   const ent=m.ent.map(w=>{const mine=w.net===ROL.myId;ROL.own[w.rid]=w.real?w.net:'h';ONL.vrOf[w.rid]=w.vr;if(mine)ONL.myRid=w.rid;
-    return{rid:w.rid,ch:CHARS[w.ch]||CHARS[0],vh:VEHS[w.vh]||VEHS[0],local:mine?'any':null,name:mine?ONL.name:w.name,tag:mine?null:w.name,tagC:OPPTAG,net:!mine&&w.real?w.net:null,vr:w.vr}});
+    return{rid:w.rid,ch:chOf(w.ch)||CHARS[0],vh:VEHS[w.vh]||VEHS[0],local:mine?'any':null,name:mine?ONL.name:w.name,tag:mine?null:w.name,tagC:OPPTAG,net:!mine&&w.real?w.net:null,vr:w.vr}});
   Engine.stop();if(scene==='race')startDemo();loadRace({mode:'vs',cc:2,track:m.track,entries:ent,hook:ONLH,sig:3,subT:'Online  -  '+(ONL.mode==='region'?'Regional':'Worldwide')})}
 // race loaded: mark the karts other consoles drive, and tell the host we are on the grid
 function rolRaceStart(){for(const k of racers){const own=ROL.own[k.rid];k.rem=!!own&&own!==ROL.myId;if(k.rem){k.nl=null;k.rs=null;k.rn=null}}
@@ -6091,7 +6678,7 @@ function specPick(d){const live=racers.filter(k=>!k.finished),pool=live.length?l
   else{const cur=pool.indexOf(PLAYER);k=pool[cur<0?0:((cur+d)%pool.length+pool.length)%pool.length]}
   if(k){PLAYER=k;CAM.a=k.h}}
 function onlSpectate(){const ti=Math.floor(R()*TRACKS.length);ONL.lastT=ti;onlChars();
-  const ent=ONL.room.map(o=>({rid:'o'+o.id,ch:CHARS[o.ch],vh:VEHS[o.vh],local:null,name:o.name,tag:o.name,tagC:OPPTAG,skill:o.skill||clamp(.66+(o.vr-1000)/7000,.55,1.08),vr:o.vr,opp:o,st:o.st}));
+  const ent=ONL.room.map(o=>({rid:'o'+o.id,ch:chOf(o.ch),vh:VEHS[o.vh],local:null,name:o.name,tag:o.name,tagC:OPPTAG,skill:o.skill||clamp(.66+(o.vr-1000)/7000,.55,1.08),vr:o.vr,opp:o,st:o.st}));
   shuffle(ent);loadRace({mode:'vs',cc:2,track:ti,entries:ent,hook:SPECH,sig:3,subT:'Online  -  Spectating'})}
 function specResults(){const RS=RACE;ctx.fillStyle='rgba(10,12,20,.4)';ctx.fillRect(0,0,W,H);uiHead('RESULTS',TRACK.name+'  -  Spectating',UIC.green);
   const n=RS.results.length,two=n>7,per=two?Math.ceil(n/2):n,rw=two?Math.floor((W-30)/2):Math.min(W-30,330),rh=Math.min(22,Math.floor((H-64)/per)-3);

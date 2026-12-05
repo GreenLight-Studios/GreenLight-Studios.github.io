@@ -50,6 +50,10 @@
   .loading i{display:block;width:180px;height:10px;margin-top:14px;background:#1a2046;box-shadow:-3px 0 0 var(--edge),3px 0 0 var(--edge),0 -3px 0 var(--edge),0 3px 0 var(--edge);position:relative;overflow:hidden}
   .loading i::after{content:"";position:absolute;inset:0;width:40%;background:var(--green);animation:load 1.2s steps(10) infinite}
   .kart .loading i::after{background:var(--kart)}
+  .party .poster .pill{background:var(--party);box-shadow:inset 0 -5px 0 var(--party-d),inset 0 3px 0 rgba(255,255,255,.3),-4px 0 0 var(--edge),4px 0 0 var(--edge),0 -4px 0 var(--edge),0 4px 0 var(--edge),0 10px 0 rgba(0,0,0,.4)}
+  .palmaker .poster .pill{background:var(--pal);color:#06261f;box-shadow:inset 0 -5px 0 var(--pal-d),inset 0 3px 0 rgba(255,255,255,.3),-4px 0 0 var(--edge),4px 0 0 var(--edge),0 -4px 0 var(--edge),0 4px 0 var(--edge),0 10px 0 rgba(0,0,0,.4)}
+  .party .loading i::after{background:var(--party)}
+  .palmaker .loading i::after{background:var(--pal)}
   @keyframes load{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
 
   .drawer{position:absolute;top:var(--bar);right:0;bottom:0;width:min(380px,100%);background:var(--panel);z-index:6;padding:24px 22px 30px;overflow:auto;box-shadow:-4px 0 0 var(--edge),-12px 0 0 rgba(0,0,0,.35)}
@@ -146,10 +150,40 @@
         <h3>Extras</h3><dl>
           <dt><kbd>F</kbd></dt><dd>Fullscreen</dd>
           <dt><kbd>M</kbd></dt><dd>Music on / off</dd></dl>`
+    },
+    party: {
+      name: 'Pixel Party', other: 'palmaker', otherLabel: 'Pal Maker', file: 'games/pixel-party.html', saveAs: 'Pixel Party.html',
+      img: 'img/party-title.jpg', icon: 'img/party-icon.png',
+      controls: `
+        <h3>Playing alone</h3><dl>
+          <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Arrows</dt><dd>Move, pick in menus</dd>
+          <dt><kbd>Space</kbd> / <kbd>L</kbd></dt><dd>A: confirm, jump, action</dd>
+          <dt><kbd>Shift</kbd> / <kbd>K</kbd></dt><dd>B: back, second action</dd>
+          <dt><kbd>Enter</kbd></dt><dd>Pause</dd></dl>
+        <h3>Two on one keyboard</h3><dl>
+          <dt>Player 1</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, A <kbd>Space</kbd>, B <kbd>L.Shift</kbd>, pause <kbd>Tab</kbd></dd>
+          <dt>Player 2</dt><dd>Arrows, A <kbd>L</kbd>, B <kbd>K</kbd>, pause <kbd>Enter</kbd></dd></dl>
+        <h3>More players</h3><dl>
+          <dt>Gamepads</dt><dd>Up to four. Press a button to join</dd>
+          <dt>Mouse / touch</dt><dd>Menus work with clicks and taps too</dd></dl>`
+    },
+    palmaker: {
+      name: 'Pal Maker', other: 'party', otherLabel: 'Play Party', file: 'games/pal-maker.html', saveAs: 'Pal Maker.html',
+      img: 'img/palmaker-title.jpg', icon: 'img/palmaker-icon.png',
+      controls: `
+        <h3>Make</h3><dl>
+          <dt>Mouse / touch</dt><dd>Click or tap a part, a colour or a tab</dd>
+          <dt>Arrows / <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Move between choices</dd>
+          <dt><kbd>Space</kbd> / <kbd>Enter</kbd></dt><dd>Pick</dd>
+          <dt><kbd>Shift</kbd> / <kbd>Esc</kbd></dt><dd>Back</dd></dl>
+        <h3>Your Pals elsewhere</h3><dl>
+          <dt>Same browser</dt><dd>Pals show up in Pixel Party, Pixel Smash and Pixel Smash Kart right away</dd>
+          <dt>Signed in</dt><dd>Pals are kept in the cloud and follow your account</dd></dl>`
     }
   };
 
-  const id = new URLSearchParams(location.search).get('game') === 'kart' ? 'kart' : 'smash';
+  const want = new URLSearchParams(location.search).get('game');
+  const id = GAMES[want] ? want : 'smash';
   const g = GAMES[id], B = window.GL_BUILDS, build = B && B.games[id];
   const $ = (s) => document.getElementById(s);
   document.body.classList.add(id);
@@ -161,7 +195,7 @@
   $('swap').href = 'play.html?game=' + g.other; $('swap').textContent = g.otherLabel;
   const file = build ? build.html.file : g.file;
   $('dl').href = file; $('dl').setAttribute('download', g.saveAs);
-  $('fs').classList.toggle('red', id === 'smash'); $('fs').classList.toggle('gold', id === 'kart');
+  $('fs').classList.add({ smash: 'red', kart: 'gold', party: 'pink', palmaker: 'teal' }[id]);
   if (build) $('pinfo').innerHTML = 'Click to load the game (' + (build.html.size / 1048576).toFixed(1) + ' MB)<br>Keyboard, gamepad or touch';
   $('ctl-body').innerHTML = g.controls;
 

@@ -1,20 +1,23 @@
 /* written by site/sync.py - do not edit by hand */
 window.GL_BUILDS = {
-  "version": "1.51",
-  "synced": "2026-11-27",
+  "version": "1.6",
+  "synced": "2026-12-05",
   "games": {
     "smash": {
       "name": "Pixel Smash",
+      "version": "1.6",
       "html": {
         "file": "games/pixel-smash.html",
         "saveAs": "Pixel Smash.html",
-        "size": 3448940,
-        "date": "2026-11-26"
+        "size": 3545335,
+        "date": "2026-12-05"
       },
       "apk": {
-        "file": "downloads/PixelSmash-v1.51.apk",
-        "size": 2164489,
-        "date": "2026-11-26"
+        "file": "https://github.com/GreenLight-Studios/GreenLight-Studios.github.io/releases/download/v1.6/PixelSmash-v1.6.apk",
+        "size": 103943051,
+        "date": "2026-12-05",
+        "note": "64-bit phones",
+        "release": true
       },
       "wad": {
         "file": "downloads/PixelSmash-v1.51.wad",
@@ -24,21 +27,54 @@ window.GL_BUILDS = {
     },
     "kart": {
       "name": "Pixel Smash Kart",
+      "version": "1.6",
       "html": {
         "file": "games/pixel-smash-kart.html",
         "saveAs": "Pixel Smash Kart.html",
-        "size": 2814895,
-        "date": "2026-11-27"
+        "size": 2864219,
+        "date": "2026-12-05"
       },
       "apk": {
-        "file": "downloads/PixelSmashKart-v1.51.apk",
-        "size": 1824521,
-        "date": "2026-11-27"
+        "file": "https://github.com/GreenLight-Studios/GreenLight-Studios.github.io/releases/download/v1.6/PixelSmashKart-v1.6.apk",
+        "size": 103590795,
+        "date": "2026-12-05",
+        "note": "64-bit phones",
+        "release": true
+      }
+    },
+    "party": {
+      "name": "Pixel Party",
+      "version": "1.0",
+      "html": {
+        "file": "games/pixel-party.html",
+        "saveAs": "Pixel Party.html",
+        "size": 2431126,
+        "date": "2026-12-05"
+      },
+      "apk": {
+        "file": "downloads/PixelParty-v1.0.apk",
+        "size": 1603337,
+        "date": "2026-12-05"
+      }
+    },
+    "palmaker": {
+      "name": "Pal Maker",
+      "version": "1.0",
+      "html": {
+        "file": "games/pal-maker.html",
+        "saveAs": "Pal Maker.html",
+        "size": 1906804,
+        "date": "2026-12-04"
+      },
+      "apk": {
+        "file": "downloads/PalMaker-v1.0.apk",
+        "size": 1365769,
+        "date": "2026-12-05"
       }
     }
   },
   "bundle": {
-    "file": "downloads/GreenlightStudios-PixelGames-v1.51.zip",
-    "size": 4003833
+    "file": "downloads/GreenlightStudios-PixelGames-v1.6.zip",
+    "size": 7032275
   }
 };

@@ -4,12 +4,16 @@ usage:  python site/sync.py      (run from anywhere, after changing a game or bu
 
   Pixel Smash.html        -> site/games/pixel-smash.html        (played in the browser and downloaded)
   Pixel Smash Kart.html   -> site/games/pixel-smash-kart.html
-  apk/PixelSmash-v*.apk   -> site/downloads/                    (only once android/build.py has made it)
-  both HTML games         -> site/downloads/GreenlightStudios-PixelGames-v<ver>.zip
+  Pixel Party.html        -> site/games/pixel-party.html
+  Pal Maker.html          -> site/games/pal-maker.html
+  apk/<Game>-v*.apk       -> site/downloads/                    (android/build.py for Smash + Kart,
+                                                                  android/webview.py for Party + Pal Maker)
+  all HTML games          -> site/downloads/GreenlightStudios-PixelGames-v<ver>.zip
   sizes, versions, dates  -> site/data/builds.js                (read by the pages)
   latest game versions    -> site/data/version.json             (games check it before going online)
 
-The site folder is then self-contained: upload site/ to any static host."""
+The site folder is then self-contained (upload site/ to any static host), except the Smash and Kart APKs:
+upload those to the GitHub Release v<version> on the site repo (the site links there)."""
 import os, re, glob, json, shutil, zipfile, datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -17,20 +21,28 @@ SITE = os.path.join(ROOT, 'site')
 GAMES_DIR = os.path.join(SITE, 'games')
 DL_DIR = os.path.join(SITE, 'downloads')
 DATA = os.path.join(SITE, 'data', 'builds.js')
+# GeckoView APKs (Smash, Kart) are ~100 MB: over GitHub Pages' file limit, so they are uploaded to a
+# GitHub Release named v<version> on the site repo and the download buttons link there instead
+RELEASES = 'https://github.com/GreenLight-Studios/GreenLight-Studios.github.io/releases/download/v%s/%s'
 
 GAMES = [
-    dict(id='smash', name='Pixel Smash', html='Pixel Smash.html', slug='pixel-smash', apk='PixelSmash-v*.apk', wad='wii/PixelSmash-v*.wad'),
-    dict(id='kart', name='Pixel Smash Kart', html='Pixel Smash Kart.html', slug='pixel-smash-kart', apk='PixelSmashKart-v*.apk'),
+    dict(id='smash', name='Pixel Smash', html='Pixel Smash.html', slug='pixel-smash', apk='PixelSmash-v*.apk', wad='wii/PixelSmash-v*.wad', release=True),
+    dict(id='kart', name='Pixel Smash Kart', html='Pixel Smash Kart.html', slug='pixel-smash-kart', apk='PixelSmashKart-v*.apk', release=True),
+    # their own version numbers (VERSION in party/src/ui.js and palmaker/src/main.js); no online version gate
+    dict(id='party', name='Pixel Party', html='Pixel Party.html', slug='pixel-party', apk='PixelParty-v*.apk', own=True),
+    dict(id='palmaker', name='Pal Maker', html='Pal Maker.html', slug='pal-maker', apk='PalMaker-v*.apk', own=True),
 ]
 
-README = """Greenlight Studios - Pixel Smash & Pixel Smash Kart (browser builds)
+README = """Greenlight Studios - Pixel Smash, Pixel Smash Kart, Pixel Party & Pal Maker (browser builds)
 
 1. Unzip this folder anywhere.
 2. Double-click a .html file. It opens in your web browser and plays right away.
    Works in Chrome, Edge, Firefox and Safari on Windows, Mac, Linux and ChromeOS.
 
-Both games share one save and one online username. Use the Save data menu in
-either game to copy a save code and move your progress between devices.
+Pixel Smash and Pixel Smash Kart share one save and one online username. Use the
+Save data menu in either game to copy a save code and move your progress between
+devices. Pals you make in Pal Maker show up in Pixel Party, Pixel Smash and Pixel
+Smash Kart when the files are opened in the same browser.
 
 Fonts and online play need an internet connection; everything else runs offline.
 """
@@ -54,6 +66,12 @@ def game_version(path):
     return m.group(1) if m else None
 
 
+def own_version(path):
+    """Pixel Party and Pal Maker show their own version on the title: const VERSION='v1.0'"""
+    m = re.search(r"const VERSION='v?([0-9.]+)'", open(path, encoding='utf8').read())
+    return m.group(1) if m else '1.0'
+
+
 def stamp(path):
     return datetime.datetime.fromtimestamp(os.path.getmtime(path)).strftime('%Y-%m-%d')
 
@@ -71,18 +89,25 @@ def main():
             continue
         dst = os.path.join(GAMES_DIR, g['slug'] + '.html')
         shutil.copy2(src, dst)
-        entry = dict(name=g['name'], html=dict(file='games/%s.html' % g['slug'], saveAs=g['html'],
+        entry = dict(name=g['name'], version=own_version(src) if g.get('own') else ver, html=dict(file='games/%s.html' % g['slug'], saveAs=g['html'],
                                                 size=os.path.getsize(dst), date=stamp(src)), apk=None)
 
         # the newest matching APK, if the Android build has produced one; stale copies are cleared out
         apks = sorted(glob.glob(os.path.join(ROOT, 'apk', g['apk'])), key=os.path.getmtime)
         for old in glob.glob(os.path.join(DL_DIR, g['apk'])):
-            if not apks or os.path.basename(old) != os.path.basename(apks[-1]):
+            if g.get('release') or not apks or os.path.basename(old) != os.path.basename(apks[-1]):
                 os.remove(old)
         if apks:
             a = apks[-1]
-            shutil.copy2(a, os.path.join(DL_DIR, os.path.basename(a)))
-            entry['apk'] = dict(file='downloads/' + os.path.basename(a), size=os.path.getsize(a), date=stamp(a))
+            if g.get('release'):
+                name = os.path.basename(a)
+                if name != g['apk'].replace('*', ver):
+                    raise SystemExit('%s is not the v%s APK: run python android/build.py first' % (name, ver))
+                entry['apk'] = dict(file=RELEASES % (ver, name), size=os.path.getsize(a), date=stamp(a),
+                                    note='64-bit phones', release=True)
+            else:
+                shutil.copy2(a, os.path.join(DL_DIR, os.path.basename(a)))
+                entry['apk'] = dict(file='downloads/' + os.path.basename(a), size=os.path.getsize(a), date=stamp(a))
         # the Wii channel (Pixel Smash only), from wii/channel/make_wad.py; shown as a beta download
         if g.get('wad'):
             wads = sorted(glob.glob(os.path.join(ROOT, g['wad'])), key=os.path.getmtime)
@@ -102,7 +127,7 @@ def main():
         print('%-17s html %6.2f MB   apk %s' % (g['name'], entry['html']['size'] / 1048576,
                                                 '%.2f MB' % (entry['apk']['size'] / 1048576) if entry['apk'] else 'not built yet'))
 
-    # one zip with both browser builds
+    # one zip with every browser build
     for old in glob.glob(os.path.join(DL_DIR, 'GreenlightStudios-PixelGames-v*.zip')):
         os.remove(old)
     if out['games']:
@@ -125,6 +150,8 @@ def main():
     # what an online player must have; an older game is told to update before it can go online
     latest = dict(version=ver)
     for g in GAMES:
+        if g.get('own'):
+            continue
         gv = game_version(os.path.join(ROOT, g['html']))
         if gv != ver:
             raise SystemExit('%s says version %s but android/build.py says %s: run python set_version.py %s' % (g['html'], gv, ver, ver))

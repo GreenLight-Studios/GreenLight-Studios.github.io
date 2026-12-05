@@ -142,17 +142,18 @@
       const g = B.games[card.dataset.game];
       if (!g) return;
       const ver = card.querySelector('[data-ver]');
-      if (ver) ver.textContent = 'Version ' + B.version + ' · updated ' + (g.html.date || B.synced);
+      if (ver) ver.textContent = 'Version ' + (g.version || B.version) + ' · updated ' + (g.html.date || B.synced);
       const h = card.querySelector('[data-kind=html]');
       h.querySelector('[data-size]').textContent = '.html · ' + mb(g.html.size);
       const ha = h.querySelector('a.btn'); ha.href = g.html.file; ha.setAttribute('download', g.html.saveAs);
       const a = card.querySelector('[data-kind=apk]');
       if (g.apk) {
         const badge = a.querySelector('[data-badge]'); badge.textContent = 'BETA'; badge.className = 'badge beta';
-        a.querySelector('[data-size]').textContent = '.apk · ' + mb(g.apk.size) + ' · early build';
+        a.querySelector('[data-size]').textContent = '.apk · ' + mb(g.apk.size) + ' · ' + (g.apk.note || 'early build');
         const btn = a.querySelector('.btn');
         btn.removeAttribute('aria-disabled'); btn.removeAttribute('role');
         btn.href = g.apk.file; btn.setAttribute('download', g.apk.file.split('/').pop());
+        if (g.apk.release) btn.rel = 'noopener';   // a GitHub Release file: too big for the site itself
       }
       // the Wii channel: a beta .wad for the Homebrew Channel (installed with a WAD manager)
       const w = card.querySelector('[data-kind=wad]');
@@ -165,12 +166,12 @@
     // the changelog page shows each game's latest version straight from the build data
     document.querySelectorAll('[data-latest]').forEach((el) => {
       const g = B.games[el.dataset.latest];
-      if (g) el.textContent = 'v' + B.version;
+      if (g) el.textContent = 'v' + (g.version || B.version);
     });
     const bl = document.querySelector('[data-bundle]');
     if (B.bundle && bl) {
       bl.href = B.bundle.file; bl.setAttribute('download', B.bundle.file.split('/').pop());
-      document.querySelector('[data-bsize]').textContent = 'Both browser builds in one .zip (' + mb(B.bundle.size) + '), with a quick-start readme.';
+      document.querySelector('[data-bsize]').textContent = 'Every browser build in one .zip (' + mb(B.bundle.size) + '), with a quick-start readme.';
     } else if (bl) document.getElementById('bundle').hidden = true;
   } else {
     const bundle = document.getElementById('bundle'); if (bundle) bundle.hidden = true;
