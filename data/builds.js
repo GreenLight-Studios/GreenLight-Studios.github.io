@@ -63,18 +63,18 @@ window.GL_BUILDS = {
       "html": {
         "file": "games/pal-maker.html",
         "saveAs": "Pal Maker.html",
-        "size": 1906804,
-        "date": "2026-12-04"
+        "size": 1937949,
+        "date": "2026-12-09"
       },
       "apk": {
         "file": "downloads/PalMaker-v1.0.apk",
-        "size": 1365769,
-        "date": "2026-12-05"
+        "size": 1373961,
+        "date": "2026-12-09"
       }
     }
   },
   "bundle": {
     "file": "downloads/GreenlightStudios-PixelGames-v1.6.zip",
-    "size": 7032343
+    "size": 7042672
   }
 };
