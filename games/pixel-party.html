@@ -1892,12 +1892,13 @@ const UI={items:[],prev:[],focus:null,locked:0,
         const side=Math.abs(dx*d[1]+dy*d[0]),s=along+side*2.2;if(s<bs){bs=s;best=it}}
       if(best){this.focus=best.id;SFX.tick()}}},
   // returns true when activated this frame
-  hit(id,x,y,w,h,o){o=o||{};const it={id,x,y,w,h,def:o.def,dis:o.dis};this.items.push(it);
+  // o.ptr: pointer-only (never takes stick/A focus, e.g. the II pause button over a game using the touch pad)
+  hit(id,x,y,w,h,o){o=o||{};const it={id,x,y,w,h,def:o.def,dis:o.dis};if(!o.ptr)this.items.push(it);
     const p=Input.ptr,over=p.x>=x&&p.x<x+w&&p.y>=y&&p.y<y+h;
     if(over&&!this.locked&&ptrOn()&&(p.down||T-p.t<.05)&&this.focus!==id&&!o.dis){this.focus=id;SFX.tick()}
     if(this.locked>0||FADEDIR||o.dis)return false;
     if(over&&p.clickD){this.focus=id;p.clickD=false;p.clicked=false;return true}
-    if(this.focus===id&&Input.navD&&Input.navD.aP){Input.navD.aP=0;return true}return false},
+    if(!o.ptr&&this.focus===id&&Input.navD&&Input.navD.aP){Input.navD.aP=0;return true}return false},
   is(id){return this.focus===id}};
 
 /* ================= audio: soundfont sampler (shared bank), mixer, music player, sfx ================= */
@@ -5096,7 +5097,7 @@ const PAUSE={on:false,t:0,page:'main',ate:false,
   doQuit(){this.on=false;UI.focus=null;Music.stop(.3);if(NET.on)NET.leave();else{Music.play('menu');go(new MainMenu())}},
   // the small II button for mouse and touch players
   drawButton(){if(this.on||!this.can()||!ptrOn())return;const x=VR-15,y=VT+2;
-    if(UI.hit('pzb',x,y,13,13)){this.open();return}rrect(x,y,13,13,4,'rgba(30,20,50,.45)');ctx.fillStyle='#ffffff';ctx.fillRect(x+4,y+3,2,7);ctx.fillRect(x+8,y+3,2,7)},
+    if(UI.hit('pzb',x,y,13,13,{ptr:true})){this.open();return}rrect(x,y,13,13,4,'rgba(30,20,50,.45)');ctx.fillStyle='#ffffff';ctx.fillRect(x+4,y+3,2,7);ctx.fillRect(x+8,y+3,2,7)},
   // the game underneath, blurred (browsers without canvas filters just get the dim)
   blur(a){const cv=ctx.canvas;if(!PZBLUR||PZBLUR.width!==cv.width||PZBLUR.height!==cv.height){PZBLUR=mkCanvas(cv.width,cv.height)}
     const g=PZBLUR.getContext('2d');g.clearRect(0,0,cv.width,cv.height);g.filter='blur('+(2.5*a).toFixed(2)+'px)';g.drawImage(cv,0,0);g.filter='none';

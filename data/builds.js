@@ -1,7 +1,7 @@
 /* written by site/sync.py - do not edit by hand */
 window.GL_BUILDS = {
   "version": "1.6",
-  "synced": "2026-12-05",
+  "synced": "2026-12-09",
   "games": {
     "smash": {
       "name": "Pixel Smash",
@@ -48,8 +48,8 @@ window.GL_BUILDS = {
       "html": {
         "file": "games/pixel-party.html",
         "saveAs": "Pixel Party.html",
-        "size": 2431126,
-        "date": "2026-12-05"
+        "size": 2431266,
+        "date": "2026-12-09"
       },
       "apk": {
         "file": "downloads/PixelParty-v1.0.apk",
@@ -75,6 +75,6 @@ window.GL_BUILDS = {
   },
   "bundle": {
     "file": "downloads/GreenlightStudios-PixelGames-v1.6.zip",
-    "size": 7032275
+    "size": 7032343
   }
 };
