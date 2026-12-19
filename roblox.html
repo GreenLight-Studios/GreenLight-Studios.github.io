@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Roblox code &middot; Greenlight Studios</title>
+<meta name="description" content="Bring your main Pal into Pixel Smash on Roblox with a one-time code.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0c1024">
+<link rel="canonical" href="https://greenlightstudios.app/roblox.html">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Silkscreen&display=swap">
+<link rel="stylesheet" href="css/site.css">
+<style>
+  .policy{padding:48px 0 72px}
+  .policy .panel{padding:28px clamp(18px,4vw,40px);max-width:560px;margin:0 auto}
+  .policy h1{font:700 clamp(28px,5vw,40px)/1.1 var(--display);margin:0 0 6px;color:#fff}
+  .policy p{color:var(--fg);line-height:1.65;font-size:16px}
+  .policy small{color:var(--mute)}
+  .policy a{color:var(--gold)}
+  .policy .home{display:inline-block;margin:0 auto 20px;color:var(--mute);font:12px var(--label);letter-spacing:.06em;text-decoration:none}
+  .policy label{display:block;margin:16px 0 6px;font:12px var(--label);letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
+  .policy input{width:100%;box-sizing:border-box;padding:12px;border:2px solid #06070f;background:#121a2c;color:#fff;font:700 18px var(--label)}
+  .policy button{margin:20px 12px 0 0;padding:12px 18px;border:2px solid #06070f;background:#ecc45a;color:#121a2c;font:700 15px var(--label);letter-spacing:.04em;cursor:pointer}
+  .policy button.alt{background:#2a3450;color:#fff}
+  .policy button:disabled{opacity:.5;cursor:default}
+  .policy .code{margin:18px 0 4px;padding:16px;border:2px solid #06070f;background:#121a2c;color:#fff;text-align:center;font:700 clamp(30px,8vw,44px) var(--label);letter-spacing:.2em;user-select:all}
+  .policy .msg{min-height:1.6em;margin:16px 0 0;font-weight:700}
+  .policy .ok{color:#7be08f}.policy .bad{color:#ff8a7a}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="policy">
+  <div class="wrap">
+    <div style="max-width:560px;margin:0 auto"><a class="home" href="index.html">&#9664; Greenlight Studios</a></div>
+    <article class="panel">
+      <h1>Your Pal on Roblox</h1>
+      <small>Your Pixel Account &rarr; Pixel Smash on Roblox</small>
+      <p>Get a code here, then in <strong>Pixel Smash</strong> on Roblox open <strong>Pixel Account</strong> and type it in.
+      Your main Pal (the first one in Pal Maker) joins the fighters there, and changes you make in Pal Maker show up the next time you play.
+      The game never sees your password.</p>
+      <form id="f" autocomplete="off">
+        <p id="who"></p>
+        <div id="signin" hidden>
+          <label for="u">Username</label><input id="u" autocomplete="username">
+          <label for="p">Password</label><input id="p" type="password" autocomplete="current-password">
+        </div>
+        <p id="state"></p>
+        <div id="out" hidden>
+          <div class="code" id="code"></div>
+          <small id="left"></small>
+        </div>
+        <button id="go" type="submit">Get a code</button><button id="un" class="alt" type="button" hidden>Unlink Roblox</button>
+        <p class="msg" id="msg" role="status"></p>
+      </form>
+    </article>
+  </div>
+</main>
+<script>
+(function () {
+  var WORKER = 'https://pixel-auth.pixelsmash.workers.dev';
+  var API_KEY = 'AIzaSyCqFaPGUiM3b8ZbcgxMNqVyijAUgwLmK_Q';
+  var $ = function (id) { return document.getElementById(id); };
+  var ERR = {
+    login_failed: 'Wrong username or password.', bad_token: 'Your sign-in ran out. Sign in again below.',
+    busy: 'The account server is busy. Try again in a moment.', offline: 'Could not reach the account server.'
+  };
+  function sess() { try { var s = JSON.parse(localStorage.getItem('pixel.acct') || 'null'); return s && s.uid && s.refresh ? s : null; } catch (e) { return null; } }
+  async function post(url, body, form) {
+    try {
+      var r = await fetch(url, { method: 'POST', headers: { 'content-type': form ? 'application/x-www-form-urlencoded' : 'application/json' }, body: form ? body : JSON.stringify(body) });
+      return await r.json();
+    } catch (e) { return { ok: false, err: 'offline' }; }
+  }
+  // the game's session (same site): a fresh ID token from its refresh token, without touching the game's copy
+  async function tokenFromGame(s) {
+    if (s.exp - Date.now() > 120000) return s.id;
+    var j = await post('https://securetoken.googleapis.com/v1/token?key=' + API_KEY, 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(s.refresh), true);
+    return j && j.id_token || null;
+  }
+  var loginId = null;
+  async function tokenFromLogin() {
+    if (loginId) return loginId;
+    var r = await post(WORKER + '/login', { username: $('u').value, password: $('p').value });
+    if (!r.ok) throw r.err || 'busy';
+    var j = await post('https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=' + API_KEY, { token: r.token, returnSecureToken: true });
+    if (!j || !j.idToken) throw 'busy';
+    $('p').value = '';
+    return (loginId = j.idToken);
+  }
+  var s = sess(), useGame = !!s;
+  function token() { return useGame ? tokenFromGame(s) : tokenFromLogin(); }
+  function showSignin() { useGame = false; loginId = null; $('signin').hidden = false; $('who').textContent = 'Sign in to the account whose Pal should go to Roblox.'; $('state').textContent = ''; $('un').hidden = true; }
+  if (s) $('who').innerHTML = 'Signed in on this browser. <a href="#" id="other">Use another account</a>';
+  else showSignin();
+  var o = $('other'); if (o) o.onclick = function (e) { e.preventDefault(); showSignin(); };
+  function say(t, bad) { var m = $('msg'); m.className = 'msg' + (t ? bad ? ' bad' : ' ok' : ''); m.textContent = t || ''; }
+  function showState(r) {
+    var pal = r.pal && r.pal.name ? '<strong>' + r.pal.name.replace(/[^A-Za-z0-9 ]/g, '') + '</strong>' : 'your Pal';
+    $('state').innerHTML = r.linked ? 'A Roblox account is linked. It gets ' + pal + ' when it plays.'
+      : r.pal ? 'No Roblox account is linked yet. Your main Pal is ' + pal + '.' : 'Make a Pal in Pal Maker first: the code brings your main Pal along.';
+    $('un').hidden = !r.linked;
+  }
+  async function refresh() {
+    try {
+      var id = await token(); if (!id) { showSignin(); return; }
+      var r = await post(WORKER + '/rbx/status', { idToken: id });
+      if (r.ok) showState(r); else if (r.err === 'bad_token' && useGame) showSignin();
+    } catch (e) { }
+  }
+  var timer = null;
+  function countdown(until) {
+    clearInterval(timer);
+    var tick = function () {
+      var m = Math.ceil((until - Date.now()) / 60000);
+      if (m <= 0) { clearInterval(timer); $('out').hidden = true; say('That code ran out. Get a new one.', true); return; }
+      $('left').textContent = 'Works once, for the next ' + m + (m === 1 ? ' minute' : ' minutes') + '. Getting a new code stops this one.';
+    };
+    tick(); timer = setInterval(tick, 15000);
+  }
+  if (useGame) refresh();
+  $('f').onsubmit = async function (e) {
+    e.preventDefault();
+    say('');
+    $('go').disabled = true;
+    try {
+      var id = await token();
+      if (!id) { showSignin(); throw 'bad_token'; }
+      var r = await post(WORKER + '/rbx/code', { idToken: id });
+      if (!r.ok) { if (r.err === 'bad_token') showSignin(); throw r.err || 'busy'; }
+      $('code').textContent = r.code.slice(0, 4) + '-' + r.code.slice(4);
+      $('out').hidden = false;
+      countdown(Date.now() + r.ttl * 1000);
+      say('Type this code in Pixel Smash on Roblox: Options, Pixel Account, then Type code.');
+      refresh();
+    } catch (err) {
+      say(ERR[err] || ERR.busy, true);
+    } finally { $('go').disabled = false; }
+  };
+  $('un').onclick = async function () {
+    say('');
+    this.disabled = true;
+    try {
+      var id = await token(); if (!id) { showSignin(); throw 'bad_token'; }
+      var r = await post(WORKER + '/rbx/unlink', { idToken: id });
+      if (!r.ok) throw r.err || 'busy';
+      say('Unlinked. The Roblox account keeps playing, without your Pal.');
+      refresh();
+    } catch (err) { say(ERR[err] || ERR.busy, true); } finally { this.disabled = false; }
+  };
+})();
+</script>
+</body>
+</html>
