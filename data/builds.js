@@ -10,12 +10,12 @@ window.GL_BUILDS = {
         "file": "games/pixel-smash.html",
         "saveAs": "Pixel Smash.html",
         "size": 4398596,
-        "date": "2026-12-14"
+        "date": "2026-12-20"
       },
       "apk": {
         "file": "https://github.com/GreenLight-Studios/GreenLight-Studios.github.io/releases/download/v1.6/PixelSmash-v1.6.apk",
         "size": 104590219,
-        "date": "2026-12-15",
+        "date": "2026-12-20",
         "note": "64-bit phones",
         "release": true
       },
@@ -75,6 +75,6 @@ window.GL_BUILDS = {
   },
   "bundle": {
     "file": "downloads/GreenlightStudios-PixelGames-v1.6.zip",
-    "size": 8155281
+    "size": 8155284
   }
 };
