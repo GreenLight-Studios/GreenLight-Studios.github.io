@@ -1,21 +1,21 @@
 /* written by site/sync.py - do not edit by hand */
 window.GL_BUILDS = {
-  "version": "1.6",
-  "synced": "2026-12-20",
+  "version": "1.7",
+  "synced": "2026-12-22",
   "games": {
     "smash": {
       "name": "Pixel Smash",
-      "version": "1.6",
+      "version": "1.7",
       "html": {
         "file": "games/pixel-smash.html",
         "saveAs": "Pixel Smash.html",
-        "size": 4398596,
-        "date": "2026-12-20"
+        "size": 4438681,
+        "date": "2026-12-22"
       },
       "apk": {
-        "file": "https://github.com/GreenLight-Studios/GreenLight-Studios.github.io/releases/download/v1.6/PixelSmash-v1.6.apk",
-        "size": 104590219,
-        "date": "2026-12-20",
+        "file": "https://github.com/GreenLight-Studios/GreenLight-Studios.github.io/releases/download/v1.7/PixelSmash-v1.7.apk",
+        "size": 104606603,
+        "date": "2026-12-22",
         "note": "64-bit phones",
         "release": true
       },
@@ -27,17 +27,17 @@ window.GL_BUILDS = {
     },
     "kart": {
       "name": "Pixel Smash Kart",
-      "version": "1.6",
+      "version": "1.7",
       "html": {
         "file": "games/pixel-smash-kart.html",
         "saveAs": "Pixel Smash Kart.html",
-        "size": 3487213,
-        "date": "2026-12-20"
+        "size": 3570752,
+        "date": "2026-12-22"
       },
       "apk": {
-        "file": "https://github.com/GreenLight-Studios/GreenLight-Studios.github.io/releases/download/v1.6/PixelSmashKart-v1.6.apk",
-        "size": 104033163,
-        "date": "2026-12-20",
+        "file": "https://github.com/GreenLight-Studios/GreenLight-Studios.github.io/releases/download/v1.7/PixelSmashKart-v1.7.apk",
+        "size": 104074123,
+        "date": "2026-12-22",
         "note": "64-bit phones",
         "release": true
       }
@@ -74,7 +74,7 @@ window.GL_BUILDS = {
     }
   },
   "bundle": {
-    "file": "downloads/GreenlightStudios-PixelGames-v1.6.zip",
-    "size": 8155284
+    "file": "downloads/GreenlightStudios-PixelGames-v1.7.zip",
+    "size": 8214295
   }
 };
