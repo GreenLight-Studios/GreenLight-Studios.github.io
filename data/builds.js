@@ -1,7 +1,7 @@
 /* written by site/sync.py - do not edit by hand */
 window.GL_BUILDS = {
   "version": "1.7",
-  "synced": "2026-12-22",
+  "synced": "2026-12-23",
   "games": {
     "smash": {
       "name": "Pixel Smash",
@@ -31,13 +31,13 @@ window.GL_BUILDS = {
       "html": {
         "file": "games/pixel-smash-kart.html",
         "saveAs": "Pixel Smash Kart.html",
-        "size": 3570752,
-        "date": "2026-12-22"
+        "size": 3678908,
+        "date": "2026-12-23"
       },
       "apk": {
         "file": "https://github.com/GreenLight-Studios/GreenLight-Studios.github.io/releases/download/v1.7/PixelSmashKart-v1.7.apk",
-        "size": 104074123,
-        "date": "2026-12-22",
+        "size": 104151947,
+        "date": "2026-12-23",
         "note": "64-bit phones",
         "release": true
       }
@@ -75,6 +75,6 @@ window.GL_BUILDS = {
   },
   "bundle": {
     "file": "downloads/GreenlightStudios-PixelGames-v1.7.zip",
-    "size": 8214295
+    "size": 8289594
   }
 };
